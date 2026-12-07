@@ -1,0 +1,12 @@
+.env
+venv/
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
+.Lire
+*.pyc
+Data/
+*.pbix
+donnees_propres/
+visuels/
