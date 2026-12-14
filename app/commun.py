@@ -1,3 +1,28 @@
+# Fonctions partagées par toutes les pages · responsable : Fatiha
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+DOSSIER = Path(__file__).parent
+
 # Palette Data Pulse (identique au thème Power BI v3)
 PALETTE = ["#5B7DBA", "#4FD1C5", "#A78BFA", "#7EA8F7",
            "#3E5A94", "#8EE3DB", "#C4B2FC", "#A9C6FA"]
+
+# Image affichée quand un livre n'a pas de couverture
+COUVERTURE_PAR_DEFAUT = "https://placehold.co/180x270/F2F6FB/5B7DBA?text=Pas+de+couverture"
+
+
+@st.cache_data
+def charger_livres():
+    """Charge le catalogue une seule fois (cache, guide 4)."""
+    return pd.read_csv(DOSSIER / "data" / "livres_app.csv",
+                       dtype={"isbn13": "string", "isbn13_fr": "string"})
+
+
+def url_couverture(cover_id, taille="M"):
+    """Couverture Open Library, ou image par défaut si le livre n'en a pas."""
+    if pd.isna(cover_id):
+        return COUVERTURE_PAR_DEFAUT
+    return f"https://covers.openlibrary.org/b/id/{int(cover_id)}-{taille}.jpg"
