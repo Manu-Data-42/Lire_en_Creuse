@@ -1,0 +1,8 @@
+[theme]
+base = "light"
+primaryColor = "#5B7DBA"              # boutons, liens, éléments actifs (tableAccent)
+backgroundColor = "#F7F9FD"           # fond de page (page.background)
+secondaryBackgroundColor = "#F2F6FB"  # barre latérale, encadrés (secondaryBackground)
+textColor = "#2B3F6B"                 # texte (foreground)
+font = "sans serif"
+baseRadius = "large"                  # coins arrondis, comme tes cartes Power BI
