@@ -4,6 +4,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
+from recommanded import trainfiveneighbors, cluster
+
 DOSSIER = Path(__file__).parent
 
 # Palette Data Pulse (identique au thème Power BI v3)
@@ -19,6 +21,15 @@ def charger_livres():
     """Charge le catalogue une seule fois (cache, guide 4)."""
     return pd.read_csv(DOSSIER / "data" / "livres_app.csv",
                        dtype={"isbn13": "string", "isbn13_fr": "string"})
+
+
+@st.cache_resource
+def charger_moteur():
+    """Entraîne le moteur de Manuel une seule fois au démarrage du site."""
+    base = charger_livres().copy()
+    knn, X = trainfiveneighbors(base)
+    base["cluster"] = cluster(X, 50)["cluster"].values   # le « rayon » de chaque livre
+    return base, knn, X
 
 
 def url_couverture(cover_id, taille="M"):

@@ -3,7 +3,8 @@ import pandas as pd
 import streamlit as st
 
 from commun import charger_livres, url_couverture
-
+from commun import charger_livres, charger_moteur, url_couverture
+from recommanded import fiveneighbors
 
 # ------------------------------------------------------------------
 # Le bandeau d'en-tête (aux couleurs du logo)
@@ -52,7 +53,7 @@ def fiche_livre(livre):
             resume = livre["resume"]
             st.write(resume if isinstance(resume, str) else "Pas de résumé disponible.")
 
-def petite_carte(livre):
+def petite_carte(livre, match=None):
     """Petite carte : couverture, titre, auteur, note ; détails dans un popover."""
     with st.container(border=True):
                 # Couverture : même hauteur pour toutes les cartes (recadrée si besoin)
@@ -72,6 +73,9 @@ def petite_carte(livre):
         note = livre["moy_pondere"]
         if pd.notna(note):
             st.markdown(f"⭐ {note:.1f} / 5")
+        
+        if match is not None:
+            st.caption(f"🎯 Ressemblance : {match:.0f} %")
 
         with st.popover("En savoir plus", use_container_width=True):
             st.markdown(f"**{livre['titre']}**")
@@ -134,8 +138,28 @@ def afficher():
     if titre:
         livre = livres[livres["titre"] == titre].iloc[0]
         fiche_livre(livre)
+
+        # Les 5 suggestions du moteur
+        base, knn, X = charger_moteur()
+        recos, idx = fiveneighbors(titre, base, knn, X)
+
         st.subheader("Nos 5 suggestions pour vous")
-        st.info("Bientôt : les 5 livres proches, calculés par notre moteur.")
+        for col, (_, reco) in zip(st.columns(5), recos.iterrows()):
+            with col:
+                petite_carte(base.loc[reco["indices"]], match=reco["match%"])
+
+        # Dans le même rayon (groupe KMeans), en évitant les 5 déjà proposés
+        rayon = base.loc[idx, "cluster"]
+        deja_vus = [idx] + recos["indices"].tolist()
+        meme_rayon = (base[(base["cluster"] == rayon) & (~base.index.isin(deja_vus))]
+                      .sort_values("moy_pondere", ascending=False).head(5))
+
+        if not meme_rayon.empty:
+            st.subheader("Dans le même rayon")
+            st.caption(f"D'autres lecteurs de ce rayon ont apprécié… ({(base['cluster'] == rayon).sum()} livres dans ce rayon)")
+            for col, (_, livre_rayon) in zip(st.columns(5), meme_rayon.iterrows()):
+                with col:
+                    petite_carte(livre_rayon)
 
     elif theme:
         st.subheader(f"Les coups de cœur des lecteurs · {theme.capitalize()}")
