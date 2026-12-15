@@ -9,7 +9,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, normalize
 
 # Warning une fois
-def trainfiveneighbors(base, numwheigts=0.5, auteurwheigts=0.5, themewheigts=1, sujetswheigts=2.5):
+def trainfiveneighbors(base, numwheigts=0.4, auteurwheigts=0.4, themewheigts=1.1, sujetswheigts=1.2):
     """entraine le modele des plus proches voisins sur le catalogue de livres
     Args:
         base (dataframe) : le dataframe contenant le catalogue de livres
@@ -20,7 +20,15 @@ def trainfiveneighbors(base, numwheigts=0.5, auteurwheigts=0.5, themewheigts=1, 
     Returns :
         knn, X : le modele NearestNeighbors entraine et la matrice transformee
     """
-    base["sujet_liste"] = base["sujet"].fillna("").str.strip("{}").str.replace("'", "", regex=False).str.split(", ") # ligne IA
+    base["sujet_liste"] = (
+        base["sujet"]
+        .fillna("")
+        .str.strip("{}")
+        .str.replace("'", "", regex=False)
+        .str.replace('"', "", regex=False)
+        .str.split(", ")
+        .apply(lambda lst: [s.strip() for s in lst if s.strip()])
+        )# ligne IA
     num = ["annee_premiere_publication_clean", "nb_pages_median"]
 
     num_pipeline = Pipeline([
@@ -99,3 +107,47 @@ def cluster(X, nb_cluster):
     nom = kmeans5.labels_
     dfnom = pd.DataFrame(nom, columns=["cluster"])
     return dfnom
+
+def analyser_propositions(base, knn, X):
+    """Analyse la frequence de proposition des livres par le modele KNN.
+
+    Parcourt l'ensemble du catalogue `base`, interroge le modele `knn` sur la
+    matrice `X` pour chaque livre, comptabilise le nombre de fois ou chaque livre
+    est recommande, puis calcule le nombre de livres proposes au moins une fois
+    et ceux jamais proposes.
+
+    Args:
+        base (pd.DataFrame): Le DataFrame contenant le catalogue de livres.
+        knn (NearestNeighbors): Le modele NearestNeighbors entraine.
+        X (scipy.sparse.spmatrix): La matrice des caracteristiques transformees.
+
+    Returns:
+        tuple[pd.DataFrame, int, int]:
+            - livres : DataFrame des livres proposes trie par `nbprop` decroissant.
+            - nb_proposes : Nombre de livres proposes au moins une fois.
+            - nb_non_proposes : Nombre de livres jamais proposes.
+    """
+    livre = {}
+
+    for idx in base.index:
+        distances, indices = knn.kneighbors(X[idx])
+        res = indices[0].tolist()
+        res.remove(idx)
+
+        for i in res:
+            if i not in livre:
+                livre[i] = {
+                    "index": i,
+                    "titre": base["titre"].iloc[i],
+                    "nbprop": 1
+                }
+            else:
+                livre[i]["nbprop"] += 1
+
+    # Utiliser list(livre.values()) pour que les clés deviennent des colonnes
+    livres = pd.DataFrame(list(livre.values())).sort_values("nbprop", ascending=False).reset_index(drop=True)
+
+    nb_proposes = len(livres)
+    nb_non_proposes = len(base) - nb_proposes
+
+    return livres, nb_proposes, nb_non_proposes
