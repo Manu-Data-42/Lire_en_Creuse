@@ -20,7 +20,7 @@ def trainfiveneighbors(base, numwheigts=0.5, auteurwheigts=0.5, themewheigts=1, 
     Returns :
         knn, X : le modele NearestNeighbors entraine et la matrice transformee
     """
-    base["sujet_liste"] = base["sujet"].fillna("").str.strip("{}").str.replace("'", "", regex=False).str.split(", ")
+    base["sujet_liste"] = base["sujet"].fillna("").str.strip("{}").str.replace("'", "", regex=False).str.split(", ") # ligne IA
     num = ["annee_premiere_publication_clean", "nb_pages_median"]
 
     num_pipeline = Pipeline([
