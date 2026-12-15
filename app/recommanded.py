@@ -8,7 +8,7 @@ from sklearn.neighbors import NearestNeighbors
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, normalize
 
-
+# Warning une fois
 def trainfiveneighbors(base, numwheigts=0.5, auteurwheigts=0.5, themewheigts=1, sujetswheigts=2.5):
     """entraine le modele des plus proches voisins sur le catalogue de livres
     Args:
@@ -85,7 +85,7 @@ def fiveneighbors(titre, base, knn, X):
     tables_resultats = tables_resultats[tables_resultats["indices"] != idx].reset_index(drop=True)
     return tables_resultats, idx
 
-
+# Warning une fois
 def cluster(X, nb_cluster):
     """attribue un numero de cluster a chaque ligne de la matrice X
     Args:
