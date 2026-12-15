@@ -1,96 +1,168 @@
 # Page « Accueil » · responsable : Fatiha
+from html import escape
+
 import pandas as pd
 import streamlit as st
 
-from commun import charger_livres, url_couverture
-from commun import charger_livres, charger_moteur, url_couverture
+from commun import (COUVERTURE_PAR_DEFAUT, charger_livres, charger_moteur,
+                    nettoyer_resume, url_couverture)
 from recommanded import fiveneighbors
 
-# ------------------------------------------------------------------
-# Le bandeau d'en-tête (aux couleurs du logo)
-# ------------------------------------------------------------------
-def bandeau():
-    st.markdown("""
-    <div style="background: linear-gradient(135deg, #4FD1C5 0%, #5B7DBA 55%, #A78BFA 100%);
-                border-radius: 24px; padding: 40px 44px; margin-bottom: 28px;">
-        <div style="color: white; font-size: 2.6rem; font-weight: 700; line-height: 1.2;">
-            Votre prochaine lecture vous attend
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+# Nom affiché de chaque thème (la valeur dans les données reste en minuscules)
+NOMS_THEMES = {"roman": "Romans", "policier": "Policiers", "histoire": "Histoire",
+               "biographie": "Biographies", "pratique": "Vie pratique"}
 
-def style_recherche():
-    """Agrandit la barre de recherche de la page d'accueil."""
-    st.markdown("""
-    <style>
-    div[data-baseweb="select"] > div {
-        min-height: 64px;
-        font-size: 1.2rem;
-        border: 2px solid #5B7DBA;
-        border-radius: 16px;
-        box-shadow: 0 4px 14px rgba(91, 125, 186, 0.15);
+
+# ------------------------------------------------------------------
+# Petits morceaux d'HTML réutilisés
+# ------------------------------------------------------------------
+def html(code):
+    st.markdown(code, unsafe_allow_html=True)
+
+
+def image_couverture(livre, badge=None):
+    """Couverture au format livre (2/3), avec un badge facultatif (ex. « 55 % proche »)."""
+    pastille = ""
+    if badge:
+        pastille = (f'<span style="position:absolute; top:10px; left:10px; padding:4px 10px;'
+                    f' border-radius:999px; background:#FFFFFF; color:#2B3F6B; font-size:13px;'
+                    f' font-weight:700;">{badge}</span>')
+    return (f'<div style="position:relative;">{pastille}'
+            f'<img src="{url_couverture(livre["cover_id"])}" alt=""'
+            f' onerror="this.src=\'{COUVERTURE_PAR_DEFAUT}\'"'
+            f' style="width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:12px; display:block;"></div>')
+
+
+def infos(livre):
+    """Auteur, année, thème et note d'un livre, prêts à afficher."""
+    annee = livre["annee_premiere_publication_clean"]
+    note = livre["moy_pondere"]
+    return {
+        "titre": escape(str(livre["titre"])),
+        "auteur": escape(livre["auteur_1"]) if isinstance(livre["auteur_1"], str) else "",
+        "annee": "" if pd.isna(annee) else str(int(annee)),
+        "theme": NOMS_THEMES.get(livre["Thème"], str(livre["Thème"]).capitalize()),
+        "note": "" if pd.isna(note) else f"{note:.1f}".replace(".", ","),
     }
+
+
+def titre_section(titre, sous_titre):
+    html(f'<div style="margin:32px 0 12px;">'
+         f'<div style="font-size:1.6rem; font-weight:700; color:#2B3F6B;">{titre}</div>'
+         f'<div style="font-size:1.05rem; color:#4A5F8C; margin-top:4px;">{sous_titre}</div></div>')
+
+
+# ------------------------------------------------------------------
+# Les blocs de la page
+# ------------------------------------------------------------------
+def style_page():
+    """Habille le conteneur « hero » en bandeau dégradé, avec la recherche et les thèmes dedans."""
+    html("""
+    <style>
+    .st-key-hero {
+        background: linear-gradient(135deg, #2A8F87 0%, #3E5A94 55%, #7A5BD6 100%);
+        border-radius: 28px; padding: clamp(24px, 4vw, 44px); gap: 18px; margin-bottom: 20px;
+    }
+    .st-key-hero p { color: #FFFFFF; }
+    .st-key-recherche div[data-baseweb="select"] > div {
+        min-height: 60px; font-size: 1.15rem; border-radius: 16px; border: none;
+        background: #FFFFFF; box-shadow: 0 6px 20px rgba(43, 63, 107, 0.18);
+    }
+    .st-key-surprise button {
+        min-height: 60px; border-radius: 16px; border: 2px solid #FFFFFF;
+        background: transparent; color: #FFFFFF; font-weight: 700;
+    }
+    .st-key-themes button {
+        min-height: 44px; border-radius: 999px; border: none;
+        background: rgba(255, 255, 255, 0.22); color: #FFFFFF;
+    }
+    .st-key-themes button[data-testid="stBaseButton-primary"] { background: #FFFFFF; }
+    .st-key-themes button[data-testid="stBaseButton-primary"] p { color: #2B3F6B; font-weight: 700; }
     </style>
-    """, unsafe_allow_html=True)
-# ------------------------------------------------------------------
-# Les cartes de livres
-# ------------------------------------------------------------------
+    """)
+
+
+def titre_bandeau():
+    html("""
+    <div style="color:#FFFFFF; font-size: clamp(1.8rem, 3.6vw, 2.8rem); font-weight:700; line-height:1.15;">
+        Votre prochaine lecture vous attend
+    </div>
+    <div style="color:#FFFFFF; font-size:1.2rem; margin-top:12px; max-width:640px;">
+        Dites-nous un livre que vous avez aimé : nous vous en conseillons cinq autres,
+        disponibles en français dans le réseau.
+    </div>
+    """)
+
+
 def fiche_livre(livre):
-    """Grande carte : le livre choisi par le lecteur."""
+    """Le livre choisi : couverture, pastilles, résumé."""
+    i = infos(livre)
+    resume = escape(nettoyer_resume(livre["resume"]))
+    pastilles = "".join(
+        f'<span style="padding:6px 14px; border-radius:999px; background:#F2F6FB; font-size:0.95rem;">{p}</span>'
+        for p in [i["theme"], i["annee"], f'Note des lecteurs {i["note"]} / 5' if i["note"] else ""] if p)
     with st.container(border=True):
-        col_image, col_texte = st.columns([1, 4])
+        col_image, col_texte = st.columns([1, 4], gap="large")
         with col_image:
-            st.image(url_couverture(livre["cover_id"]), width=150)
+            html(image_couverture(livre))
         with col_texte:
-            st.subheader(livre["titre"])
-            annee = livre["annee_premiere_publication_clean"]
-            st.write(f"**{livre['auteur_1']}** · {'' if pd.isna(annee) else int(annee)} · {str(livre['Thème']).capitalize()}")
+            html(f"""
+            <div style="font-size:0.85rem; font-weight:700; letter-spacing:0.08em; color:#4A5F8C;">VOUS AVEZ AIMÉ</div>
+            <div style="font-size:1.9rem; font-weight:700; color:#2B3F6B; margin-top:6px;">{i["titre"]}</div>
+            <div style="font-size:1.1rem; font-weight:600; margin-top:4px;">{i["auteur"]}</div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;">{pastilles}</div>
+            <div style="font-size:1.05rem; line-height:1.6;">{resume}</div>
+            """)
 
-            note = livre["moy_pondere"]
-            if pd.notna(note):
-                st.markdown(f"⭐ {note:.1f} / 5")
 
-            resume = livre["resume"]
-            st.write(resume if isinstance(resume, str) else "Pas de résumé disponible.")
-
-def petite_carte(livre, match=None):
-    """Petite carte : couverture, titre, auteur, note ; détails dans un popover."""
+def carte_suggestion(livre, match=None):
+    """Carte d'un livre : couverture (+ % de ressemblance), titre, auteur, note, résumé en popover."""
+    i = infos(livre)
     with st.container(border=True):
-                # Couverture : même hauteur pour toutes les cartes (recadrée si besoin)
-        st.markdown(
-            f'<img src="{url_couverture(livre["cover_id"])}" '
-            f'style="width:100%; height:260px; object-fit:cover; border-radius:12px;">',
-            unsafe_allow_html=True)
-
-        # Titre : toujours 2 lignes de hauteur (coupé avec « … » s'il est trop long)
-        st.markdown(
-            f'<div style="height:3em; overflow:hidden; font-weight:600; line-height:1.5em;'
-            f' display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">'
-            f'{livre["titre"]}</div>',
-            unsafe_allow_html=True)
-        st.caption(livre["auteur_1"] if isinstance(livre["auteur_1"], str) else "")
-
-        note = livre["moy_pondere"]
-        if pd.notna(note):
-            st.markdown(f"⭐ {note:.1f} / 5")
-        
-        if match is not None:
-            st.caption(f"🎯 Ressemblance : {match:.0f} %")
-
-        with st.popover("En savoir plus", use_container_width=True):
+        html(image_couverture(livre, badge=f"{match:.0f} % proche" if match is not None else None))
+        html(f"""
+        <div style="height:2.8em; overflow:hidden; font-weight:700; font-size:1.02rem; line-height:1.4em; margin-top:10px;
+                    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">{i["titre"]}</div>
+        <div style="font-size:0.92rem; color:#4A5F8C; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{i["auteur"]}</div>
+        <div style="font-size:0.95rem; font-weight:700; margin-top:4px;">{f'{i["note"]} / 5' if i["note"] else '&nbsp;'}</div>
+        """)
+        with st.popover("Voir le résumé", use_container_width=True):
             st.markdown(f"**{livre['titre']}**")
-            annee = livre["annee_premiere_publication_clean"]
-            st.caption(f"{livre['auteur_1']} · {'' if pd.isna(annee) else int(annee)} · {str(livre['Thème']).capitalize()}")
-            resume = livre["resume"]
-            st.write(resume if isinstance(resume, str) else "Pas de résumé disponible.")
+            st.caption(" · ".join(p for p in [i["auteur"], i["annee"], i["theme"]] if p))
+            st.write(nettoyer_resume(livre["resume"]))
+
+
+def carte_rayon(livre):
+    """Carte compacte (version B) : petite couverture, titre, auteur · année, note ; résumé en popover."""
+    i = infos(livre)
+    details = " · ".join(p for p in [i["auteur"], i["annee"]] if p)
+    with st.container(border=True):
+        html(f"""
+        <div style="display:flex; gap:14px; align-items:center;">
+            <img src="{url_couverture(livre["cover_id"], "S")}" alt=""
+                 onerror="this.src='{COUVERTURE_PAR_DEFAUT}'"
+                 style="width:64px; aspect-ratio:2/3; object-fit:cover; border-radius:8px; flex:0 0 auto;">
+            <div style="min-width:0;">
+                <div style="font-weight:700; font-size:1rem; line-height:1.3;">{i["titre"]}</div>
+                <div style="font-size:0.9rem; color:#4A5F8C;">{details}</div>
+                <div style="font-size:0.9rem; font-weight:700; margin-top:2px;">{f'{i["note"]} / 5' if i["note"] else ''}</div>
+            </div>
+        </div>
+        """)
+        with st.popover("Voir le résumé", use_container_width=True):
+            st.markdown(f"**{livre['titre']}**")
+            st.caption(" · ".join(p for p in [i["auteur"], i["annee"], i["theme"]] if p))
+            st.write(nettoyer_resume(livre["resume"]))
 
 
 # ------------------------------------------------------------------
-# « Surprenez-moi ! » : choisit un livre au hasard dans la recherche
+# Les actions des boutons
 # ------------------------------------------------------------------
 def livre_au_hasard(titres):
+    """« Surprenez-moi » : choisit un livre au hasard dans la recherche."""
     st.session_state["recherche"] = titres.sample(1).iloc[0]
     st.session_state["theme"] = None
+
 
 def choisir_theme(theme):
     """Clic sur un thème : on l'affiche (ou on le désélectionne s'il l'était déjà)."""
@@ -98,7 +170,7 @@ def choisir_theme(theme):
         st.session_state["theme"] = None
     else:
         st.session_state["theme"] = theme
-        st.session_state["recherche"] = None   # on vide la recherche pour afficher le thème    
+        st.session_state["recherche"] = None
 
 
 # ------------------------------------------------------------------
@@ -108,63 +180,62 @@ def afficher():
     livres = charger_livres()
     titres = pd.Series(sorted(livres["titre"].unique()))
 
-    bandeau()
+    style_page()
 
-      # 1. Recherche + bouton surprise
-    style_recherche()
-    st.markdown("### 🔎 Quel livre avez-vous aimé ?")
-    col_recherche, col_hasard = st.columns([4, 1], vertical_alignment="center")
-    with col_recherche:
-        titre = st.selectbox("Un livre que vous avez aimé :", titres, index=None,
-                             placeholder="Tapez un titre, par exemple Misery",
-                             key="recherche", label_visibility="collapsed")
-    with col_hasard:
-        st.button("🎲 Surprenez-moi !", on_click=livre_au_hasard, args=(titres,),
-                  use_container_width=True)
+    with st.container(key="hero"):
+        titre_bandeau()
 
-    # 2. Les thèmes en étiquettes cliquables
-       # 2. Les thèmes : 5 boutons sur toute la largeur
-    st.write("Ou explorez un thème :")
-    themes = sorted(livres["Thème"].dropna().unique())
-    theme = st.session_state.get("theme")
-    for col, t in zip(st.columns(len(themes)), themes):
-        with col:
-            st.button(t.capitalize(), key=f"bouton_{t}",
-                      on_click=choisir_theme, args=(t,),
-                      type="primary" if t == theme else "secondary",
-                      use_container_width=True)
+        # 1. Recherche + « Surprenez-moi »
+        col_recherche, col_hasard = st.columns([4, 1], vertical_alignment="center")
+        with col_recherche:
+            titre = st.selectbox("Un livre que vous avez aimé", titres, index=None,
+                                 placeholder="Tapez un titre, par exemple Misery",
+                                 key="recherche", label_visibility="collapsed")
+        with col_hasard:
+            st.button("Surprenez-moi", key="surprise", on_click=livre_au_hasard,
+                      args=(titres,), use_container_width=True)
 
-    # 3. Ce qui s'affiche en dessous
+        # 2. Les thèmes en étiquettes
+        theme = st.session_state.get("theme")
+        themes = [t for t in NOMS_THEMES if t in set(livres["Thème"].dropna())]
+        with st.container(key="themes"):
+            cols = st.columns([1.3] + [1] * len(themes), vertical_alignment="center")
+            cols[0].markdown("**Ou parcourez :**")
+            for col, t in zip(cols[1:], themes):
+                col.button(NOMS_THEMES[t], key=f"bouton_{t}", on_click=choisir_theme, args=(t,),
+                           type="primary" if t == theme else "secondary", use_container_width=True)
+
+    # 3. Un livre choisi : sa fiche, 5 suggestions, le même rayon
     if titre:
         livre = livres[livres["titre"] == titre].iloc[0]
         fiche_livre(livre)
 
-        # Les 5 suggestions du moteur
         base, knn, X = charger_moteur()
         recos, idx = fiveneighbors(titre, base, knn, X)
 
-        st.subheader("Nos 5 suggestions pour vous")
+        titre_section(f"Parce que vous avez aimé {escape(titre)}",
+                      "Cinq livres proches par leurs sujets, leur genre et leur époque.")
         for col, (_, reco) in zip(st.columns(5), recos.iterrows()):
             with col:
-                petite_carte(base.loc[reco["indices"]], match=reco["match%"])
+                carte_suggestion(base.loc[reco["indices"]], match=reco["match%"])
 
-        # Dans le même rayon (groupe KMeans), en évitant les 5 déjà proposés
         rayon = base.loc[idx, "cluster"]
         deja_vus = [idx] + recos["indices"].tolist()
         meme_rayon = (base[(base["cluster"] == rayon) & (~base.index.isin(deja_vus))]
-                      .sort_values("moy_pondere", ascending=False).head(5))
-
+                      .sort_values("moy_pondere", ascending=False).head(4))
         if not meme_rayon.empty:
-            st.subheader("Dans le même rayon")
-            st.caption(f"D'autres lecteurs de ce rayon ont apprécié… ({(base['cluster'] == rayon).sum()} livres dans ce rayon)")
-            for col, (_, livre_rayon) in zip(st.columns(5), meme_rayon.iterrows()):
+            titre_section("Dans le même rayon",
+                          f"Les mieux notés parmi {(base['cluster'] == rayon).sum()} livres de ce rayon.")
+            for col, (_, livre_rayon) in zip(st.columns(4), meme_rayon.iterrows()):
                 with col:
-                    petite_carte(livre_rayon)
+                    carte_rayon(livre_rayon)
 
+    # 4. Un thème choisi : ses coups de cœur
     elif theme:
-        st.subheader(f"Les coups de cœur des lecteurs · {theme.capitalize()}")
+        titre_section(f"Les coups de cœur des lecteurs · {NOMS_THEMES[theme]}",
+                      "Les livres les mieux notés de ce rayon.")
         meilleurs = (livres[livres["Thème"] == theme]
                      .sort_values("moy_pondere", ascending=False).head(5))
         for col, (_, livre) in zip(st.columns(5), meilleurs.iterrows()):
             with col:
-                petite_carte(livre)
+                carte_suggestion(livre)
