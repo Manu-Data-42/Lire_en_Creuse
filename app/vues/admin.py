@@ -1,4 +1,5 @@
-# Page « Le Réseau Lire en Creuse Bruyere » · responsable : Johann
+# Page « Espace professionnel » · tableau de bord du catalogue · responsable : Johann
+# Accès réservé aux comptes « pro » (voir connexion.py et data/accounts.csv)
 import io
 import textwrap
 
@@ -8,6 +9,7 @@ import streamlit as st
 from matplotlib.colors import LinearSegmentedColormap, PowerNorm
 
 from commun import charger_livres, PALETTE
+from connexion import est_connecte, formulaire_connexion, bouton_deconnexion, utilisateur
 
 BLEU_TEXTE = "#2B3F6B"
 FOND_CARTE = "#EAF0FA"  # teinte très légère des cartes
@@ -52,6 +54,22 @@ CSS_PAGE = f"""
     justify-content: center;
     width: 100%;
 }}
+/* badge au-dessus de chaque graphique : le thème choisi, ou « Tous les thèmes » */
+.badge {{
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+}}
+.badge-filtre {{ background: #E4ECFA; color: #3E5A94; }}
+.badge-tout {{ background: #EEE8FD; color: #6A4BC4; }}
+/* titre d'action : toujours la hauteur de 2 lignes, pour que les cartes d'une rangée soient alignées */
+.titre-action {{ font-size: 1.05rem; font-weight: 700; color: {BLEU_TEXTE}; margin: 0.35rem 0 0.2rem;
+                 line-height: 1.35; height: 2.7em; overflow: hidden;
+                 display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }}
+.groupe-kpi {{ font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em;
+               text-transform: uppercase; color: #4A5F8C; margin-bottom: 0.25rem; }}
 </style>
 """
 
@@ -361,88 +379,193 @@ def graphique_themes_lecteurs(livres):
     return terminer(fig, gauche=0.2, droite=0.95, bas=0.16)
 
 
-def afficher():
-    livres = charger_livres()
-    nb_livres = len(livres)
-    note_moyenne = livres["moy_pondere"].mean()
-    pages_mediane = livres["nb_pages_median"].median()
-    nb_auteurs = livres[["auteur_1", "auteur_2", "auteur_3"]].stack().nunique()
-    part_resume = livres["resume"].notna().mean() * 100
-    nb_lecteurs = livres["nb_lecteurs"].sum()
-    nb_notes = livres["nb_notes"].sum()
+# ---------------------------------------------------------------------------
+# Ajouts de la version « maquette » : filtre, titres d'action, connexion.
+# Les fonctions graphique_* ci-dessus ne sont pas modifiées.
+# ---------------------------------------------------------------------------
 
-    st.title("Tableau de bord du catalogue")
-    st.caption("Ce que contient la base de données Lire en Creuse")
+NOMS_THEMES = {"roman": "Romans", "policier": "Policiers", "histoire": "Histoire",
+               "biographie": "Biographies", "pratique": "Vie pratique"}
+
+SUIT_FILTRE, TOUT_CATALOGUE = "filtre", "tout"
+
+
+def nom_theme(theme):
+    return NOMS_THEMES.get(theme, str(theme).capitalize())
+
+
+def nombre(n):
+    return f"{n:,}".replace(",", " ")
+
+
+def auteurs_par_livre(livres):
+    # une ligne par couple (livre, auteur), comme dans les graphiques
+    return (livres.melt(id_vars="work_id", value_vars=["auteur_1", "auteur_2", "auteur_3"],
+                        value_name="auteur")
+            .dropna(subset=["auteur"]).drop_duplicates(["work_id", "auteur"]))
+
+
+# Titres d'action : la phrase dit ce qu'il faut retenir, elle se recalcule avec le filtre.
+# Si le calcul échoue (trop peu de livres), on garde un titre neutre.
+
+def titre_repartition(livres):
+    parts = livres["Thème"].value_counts(normalize=True)
+    return f"Les {nom_theme(parts.index[0]).lower()} font {parts.iloc[0]:.0%} du catalogue".replace("%", " %")
+
+
+def titre_decennies(livres):
+    top = auteurs_par_livre(livres)["auteur"].value_counts().index[:2]
+    return f"{top[0]} et {top[1]}, les auteurs les plus présents"
+
+
+def titre_engagement(livres):
+    total = livres["nb_deja_lu"] + livres["nb_en_cours"] + livres["nb_veut_lire"]
+    return f"{livres.loc[total.idxmax(), 'titre']}, le livre le plus suivi par les lecteurs"
+
+
+def titre_themes_lecteurs(livres):
+    par_theme = livres.groupby("Thème").agg(livres=("work_id", "count"), lecteurs=("nb_lecteurs", "sum"))
+    ecart = (par_theme / par_theme.sum())["lecteurs"] - (par_theme / par_theme.sum())["livres"]
+    return f"{nom_theme(ecart.idxmax())} : plus lu que sa place au catalogue"
+
+
+def titre_pages(livres):
+    annee = livres["annee_premiere_publication_clean"]
+    avant = livres.loc[annee.between(1950, 1979), "nb_pages_median"].median()
+    apres = livres.loc[annee >= 2000, "nb_pages_median"].median()
+    sens = "plus longs" if apres > avant else "plus courts"
+    return f"Les livres récents sont {sens} : {apres:.0f} pages depuis 2000, {avant:.0f} avant 1980"
+
+
+def titre_top50(livres, nb_top=50):
+    compte = auteurs_par_livre(livres.nlargest(nb_top, "moy_pondere"))["auteur"].value_counts()
+    return f"{compte.index[0]}, {compte.iloc[0]} livres parmi les {nb_top} mieux notés"
+
+
+def bloc_graphique(cle, fonction_titre, titre_neutre, fonction_graphique, livres, portee, aide, theme):
+    # une carte = un badge (si un thème est choisi) + un titre d'action + le graphique de Johann
+    # badge : le nom du thème sur les graphiques qui changent, « Tous les thèmes » sur les autres
+    with carte(cle):
+        if theme in (None, "Tous"):
+            badge = ""
+        elif portee == SUIT_FILTRE:
+            badge = f'<span class="badge badge-filtre">{nom_theme(theme)}</span>'
+        else:
+            badge = '<span class="badge badge-tout">Tous les thèmes</span>'
+        try:
+            titre = fonction_titre(livres)
+        except Exception:
+            titre = titre_neutre
+        st.markdown(f'{badge}<p class="titre-action">{titre}</p>', unsafe_allow_html=True)
+        try:
+            afficher_figure(fonction_graphique(livres))
+        except Exception:
+            plt.close("all")
+            st.info("Pas assez de livres dans ce thème pour tracer ce graphique.")
+        # chaque carte a sa ligne « Comment lire ce graphique » : toutes les cartes ont la même hauteur
+        st.caption("Comment lire ce graphique", help=aide)
+
+
+def afficher():
+    # 1) accès réservé : sans connexion « pro », on montre seulement la carte de connexion
+    if not est_connecte("pro"):
+        formulaire_connexion(
+            "pro", "Espace professionnel",
+            "Réservé aux équipes des médiathèques du réseau.",
+            "Pas d'accès ? Demandez-le à la coordination du réseau.",
+        )
+        return
+
+    livres = charger_livres()
     st.markdown(CSS_PAGE, unsafe_allow_html=True)
 
-    # les KPI : d'abord le contenu du catalogue, puis l'audience
-    col1, col2, col3, col4, col5, col6 = st.columns(6, gap="large")
-    with col1:
-        with carte("kpi_livres"):
-            st.metric("Livres au catalogue", f"{nb_livres:,}".replace(",", " "))
-    with col2:
-        with carte("kpi_auteurs"):
-            st.metric("Auteurs distincts", f"{nb_auteurs:,}".replace(",", " "))
-    with col3:
-        with carte("kpi_pages"):
-            st.metric("Nombre de pages (médiane)", f"{pages_mediane:.0f}")
-    with col4:
-        with carte("kpi_resume"):
-            st.metric("Livres avec synopsis", f"{part_resume:.1f} %".replace(".", ","))
-    with col5:
-        with carte("kpi_lecteurs"):
-            st.metric("Lecteurs cumulés", f"{nb_lecteurs / 1_000_000:.1f} M".replace(".", ","),
-                      help=f"{nb_lecteurs:,} lecteurs, un lecteur est compté pour chaque livre"
-                      .replace(",", " "))
-    with col6:
-        with carte("kpi_note"):
-            st.metric("Note moyenne pondérée", f"{note_moyenne:.2f}".replace(".", ","),
-                      help=f"Calculée sur {nb_notes:,} notes".replace(",", " "))
+    # 2) en-tête : titre à gauche, compte connecté à droite
+    gauche, droite = st.columns([4, 1], vertical_alignment="bottom")
+    with gauche:
+        st.caption("ESPACE PROFESSIONNEL")
+        st.title("Tableau de bord du catalogue")
+        st.caption("Ce que contient le catalogue du réseau, et ce que les lecteurs en font.")
+    with droite:
+        st.caption(f"Connecté : {utilisateur()['identifiant']}")
+        bouton_deconnexion("deconnexion_pro")
 
-    st.write("")
+    # 3) filtre par thème : il s'applique aux KPI et aux graphiques marqués « Suit le filtre »
+    themes = ["Tous"] + sorted(livres["Thème"].dropna().unique())
+    choix = st.pills("Filtrer par thème", themes, default="Tous",
+                     format_func=lambda t: t if t == "Tous" else nom_theme(t), key="filtre_theme")
+    livres_f = livres if choix in (None, "Tous") else livres[livres["Thème"] == choix]
 
-    # les visuels : rangée 1 = le contenu du catalogue, rangée 2 = l'usage et la qualité,
-    # rangée 3 = les pages dans le temps et les thèmes face aux lecteurs
+    # 4) les KPI, en deux groupes
+    nb_auteurs = livres_f[["auteur_1", "auteur_2", "auteur_3"]].stack().nunique()
+    part_resume = livres_f["resume"].notna().mean() * 100
+    nb_lecteurs = livres_f["nb_lecteurs"].sum()
+    nb_notes = livres_f["nb_notes"].sum()
+
+    catalogue, audience = st.columns([2, 1], gap="large")
+    with catalogue:
+        st.markdown('<p class="groupe-kpi">Le catalogue</p>', unsafe_allow_html=True)
+        cols = st.columns(4)
+        with cols[0], carte("kpi_livres"):
+            st.metric("Livres", nombre(len(livres_f)))
+        with cols[1], carte("kpi_auteurs"):
+            st.metric("Auteurs", nombre(nb_auteurs))
+        with cols[2], carte("kpi_pages"):
+            st.metric("Pages (médiane)", f"{livres_f['nb_pages_median'].median():.0f}")
+        with cols[3], carte("kpi_resume"):
+            st.metric("Avec résumé", f"{part_resume:.1f} %".replace(".", ","))
+    with audience:
+        st.markdown('<p class="groupe-kpi">Les lecteurs (source Open Library)</p>', unsafe_allow_html=True)
+        cols = st.columns(2)
+        with cols[0], carte("kpi_lecteurs"):
+            st.metric("Lectures cumulées", f"{nb_lecteurs / 1_000_000:.1f} M".replace(".", ","),
+                      help=f"{nombre(nb_lecteurs)} lecteurs, un lecteur est compté pour chaque livre")
+        with cols[1], carte("kpi_note"):
+            st.metric("Note moyenne", f"{livres_f['moy_pondere'].mean():.2f} / 5".replace(".", ","),
+                      help=f"Moyenne pondérée, calculée sur {nombre(nb_notes)} notes")
+
+    # 5) les graphiques de Johann, en trois sections
+    aide_repartition = ("Chaque part de l'anneau est un thème : le pourcentage est sa part dans le nombre "
+                        "total de livres du catalogue. Ce graphique montre toujours tout le catalogue.")
+    aide_decennies = ("Une ligne par auteur, parmi les 10 qui ont le plus de livres. Chaque case compte ses "
+                      "livres publiés dans la décennie. Entre parenthèses : livres datés / livres au total.")
+    aide_engagement = ("Engagements : lecteurs qui ont déjà lu le livre, qui le lisent ou qui veulent le lire "
+                       "(source Open Library). À droite : le nombre d'éditions du livre.")
+    aide_top50 = ("On prend les 50 livres les mieux notés (note moyenne pondérée), puis on compte combien "
+                  "chaque auteur en a. Seuls les auteurs avec au moins 2 livres sont affichés.")
+    aide_pages = ("Chaque point est la médiane de pages des livres publiés une année donnée "
+                  "(seulement les années avec au moins 5 livres). "
+                  "La courbe est une moyenne glissante sur 5 ans, qui lisse les variations.")
+    aide_themes = ("Part des livres : le nombre de livres du thème divisé par le nombre total de livres.\n\n"
+                   "Part des lecteurs cumulés : le nombre de lecteurs des livres du thème divisé par "
+                   "le total. Un lecteur est compté pour chaque livre qu'il a, ce ne sont pas des "
+                   "personnes distinctes.\n\n"
+                   "Écart : part des lecteurs moins part des livres. Un écart positif signifie "
+                   "que le thème est plus demandé que sa place dans le catalogue.")
+
     with plt.rc_context(STYLE):
-        gauche, droite = st.columns(2, gap="large")
-        with gauche:
-            with carte("theme"):
-                afficher_figure(graphique_repartition(livres))
-        with droite:
-            with carte("decennies"):
-                afficher_figure(graphique_decennies(livres))
+        st.subheader("1 · Ce que contient le catalogue")
+        g, d = st.columns(2, gap="large")
+        with g:
+            bloc_graphique("theme", titre_repartition, "Répartition par thème",
+                           graphique_repartition, livres, TOUT_CATALOGUE, aide_repartition, choix)
+        with d:
+            bloc_graphique("decennies", titre_decennies, "Les auteurs les plus présents",
+                           graphique_decennies, livres_f, SUIT_FILTRE, aide_decennies, choix)
 
-        st.write("")
+        st.subheader("2 · Ce que les lecteurs aiment")
+        g, d = st.columns(2, gap="large")
+        with g:
+            bloc_graphique("engagement", titre_engagement, "Les livres les plus suivis",
+                           graphique_engagement, livres_f, SUIT_FILTRE, aide_engagement, choix)
+        with d:
+            bloc_graphique("themes", titre_themes_lecteurs, "Catalogue et lecteurs par thème",
+                           graphique_themes_lecteurs, livres, TOUT_CATALOGUE, aide_themes, choix)
 
-        gauche, droite = st.columns(2, gap="large")
-        with gauche:
-            with carte("engagement"):
-                afficher_figure(graphique_engagement(livres))
-        with droite:
-            with carte("top50"):
-                afficher_figure(graphique_auteurs_top50(livres))
-
-        st.write("")
-
-        gauche, droite = st.columns(2, gap="large")
-        with gauche:
-            with carte("pages"):
-                afficher_figure(graphique_pages(livres))
-                st.caption(
-                    "Comment lire ce graphique",
-                    help="Chaque point est la médiane de pages des livres publiés une année donnée "
-                         "(seulement les années avec au moins 5 livres). "
-                         "La courbe est une moyenne glissante sur 5 ans, qui lisse les variations.",
-                )
-        with droite:
-            with carte("themes"):
-                afficher_figure(graphique_themes_lecteurs(livres))
-                st.caption(
-                    "Comment lire ce graphique",
-                    help="Part des livres : le nombre de livres du thème divisé par le nombre total de livres.\n\n"
-                         "Part des lecteurs cumulés : le nombre de lecteurs des livres du thème divisé par "
-                         "le total. Un lecteur est compté pour chaque livre qu'il a, ce ne sont pas des "
-                         "personnes distinctes.\n\n"
-                         "Écart : part des lecteurs moins part des livres. Un écart positif signifie "
-                         "que le thème est plus demandé que sa place dans le catalogue.",
-                )
+        st.subheader("3 · Comment le catalogue évolue")
+        g, d = st.columns(2, gap="large")
+        with g:
+            bloc_graphique("pages", titre_pages, "Le nombre de pages au fil des années",
+                           graphique_pages, livres_f, SUIT_FILTRE, aide_pages, choix)
+        with d:
+            bloc_graphique("top50", titre_top50, "Les auteurs les mieux notés",
+                           graphique_auteurs_top50, livres_f, SUIT_FILTRE, aide_top50, choix)

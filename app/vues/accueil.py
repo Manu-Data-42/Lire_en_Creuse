@@ -6,6 +6,8 @@ import streamlit as st
 
 from commun import (COUVERTURE_PAR_DEFAUT, charger_livres, charger_moteur,
                     nettoyer_resume, url_couverture)
+from connexion import est_connecte, utilisateur
+from listes import A_LIRE, COEUR, basculer, contient
 from recommanded import fiveneighbors
 
 # Nom affiché de chaque thème (la valeur dans les données reste en minuscules)
@@ -50,6 +52,39 @@ def titre_section(titre, sous_titre):
     html(f'<div style="margin:32px 0 12px;">'
          f'<div style="font-size:1.6rem; font-weight:700; color:#2B3F6B;">{titre}</div>'
          f'<div style="font-size:1.05rem; color:#4A5F8C; margin-top:4px;">{sous_titre}</div></div>')
+
+
+def changer_liste(liste, work_id, titre):
+    """Clic sur « J'aime » ou « À lire » : ajoute ou retire le livre de la liste du lecteur."""
+    if not est_connecte("lecteur"):
+        st.toast("Connectez-vous dans « Mon espace lecteur » pour garder vos livres.", icon="🔒")
+        return
+    identifiant = utilisateur()["identifiant"]
+    deja = contient(identifiant, liste, work_id)
+    basculer(identifiant, liste, work_id)
+    nom = "coups de cœur" if liste == COEUR else "liste à lire"
+    st.toast(f"« {titre} » {'retiré de' if deja else 'ajouté à'} vos {nom}.")
+
+
+def boutons_listes(livre, contexte, compact=True):
+    """Deux boutons sous un livre : J'aime (coups de cœur) et À lire.
+    Sur les petites cartes (compact), seulement les icônes ; le texte apparaît au survol."""
+    work_id, titre = livre["work_id"], str(livre["titre"])
+    connecte = est_connecte("lecteur")
+    identifiant = utilisateur()["identifiant"] if connecte else None
+    aime = connecte and contient(identifiant, COEUR, work_id)
+    a_lire = connecte and contient(identifiant, A_LIRE, work_id)
+    col_coeur, col_lire = st.columns(2, gap="small")
+    col_coeur.button("" if compact else "J'aime", key=f"coeur_{contexte}_{work_id}",
+                     icon=":material/favorite:" if aime else ":material/favorite_border:",
+                     help="Retirer de mes coups de cœur" if aime else "Ajouter à mes coups de cœur",
+                     type="primary" if aime else "secondary", use_container_width=True,
+                     on_click=changer_liste, args=(COEUR, work_id, titre))
+    col_lire.button("" if compact else "À lire", key=f"lire_{contexte}_{work_id}",
+                    icon=":material/bookmark_added:" if a_lire else ":material/bookmark_add:",
+                    help="Retirer de ma liste à lire" if a_lire else "Ajouter à ma liste à lire",
+                    type="primary" if a_lire else "secondary", use_container_width=True,
+                    on_click=changer_liste, args=(A_LIRE, work_id, titre))
 
 
 # ------------------------------------------------------------------
@@ -113,9 +148,12 @@ def fiche_livre(livre):
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;">{pastilles}</div>
             <div style="font-size:1.05rem; line-height:1.6;">{resume}</div>
             """)
+            _, col_boutons = st.columns([3, 1.4])
+            with col_boutons:
+                boutons_listes(livre, "fiche", compact=False)
 
 
-def carte_suggestion(livre, match=None):
+def carte_suggestion(livre, match=None, contexte="suggestion"):
     """Carte d'un livre : couverture (+ % de ressemblance), titre, auteur, note, résumé en popover."""
     i = infos(livre)
     with st.container(border=True):
@@ -130,6 +168,7 @@ def carte_suggestion(livre, match=None):
             st.markdown(f"**{livre['titre']}**")
             st.caption(" · ".join(p for p in [i["auteur"], i["annee"], i["theme"]] if p))
             st.write(nettoyer_resume(livre["resume"]))
+        boutons_listes(livre, contexte)
 
 
 def carte_rayon(livre):
@@ -153,6 +192,7 @@ def carte_rayon(livre):
             st.markdown(f"**{livre['titre']}**")
             st.caption(" · ".join(p for p in [i["auteur"], i["annee"], i["theme"]] if p))
             st.write(nettoyer_resume(livre["resume"]))
+        boutons_listes(livre, "rayon")
 
 
 # ------------------------------------------------------------------
