@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
+  <defs>
+    <linearGradient id="fond" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F2F6FB"/>
+      <stop offset="1" stop-color="#E4ECFA"/>
+    </linearGradient>
+    <linearGradient id="eau" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4FD1C5"/>
+      <stop offset="0.55" stop-color="#5B7DBA"/>
+      <stop offset="1" stop-color="#A78BFA"/>
+    </linearGradient>
+    <clipPath id="cadre"><rect width="400" height="600" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#cadre)">
+    <rect width="400" height="600" fill="url(#fond)"/>
+    <!-- petites étoiles -->
+    <circle cx="70" cy="90" r="5" fill="#A78BFA" opacity="0.6"/>
+    <circle cx="330" cy="70" r="7" fill="#4FD1C5" opacity="0.6"/>
+    <circle cx="345" cy="150" r="4" fill="#7EA8F7" opacity="0.7"/>
+    <circle cx="55" cy="190" r="4" fill="#4FD1C5" opacity="0.6"/>
+
+    <!-- queue -->
+    <path d="M300 470 C 350 450, 370 400, 352 360 C 345 395, 325 425, 290 440 Z" fill="#3E5A94"/>
+
+    <!-- corps -->
+    <ellipse cx="200" cy="430" rx="112" ry="120" fill="#5B7DBA"/>
+    <ellipse cx="200" cy="440" rx="72" ry="88" fill="#A9C6FA"/>
+
+    <!-- oreilles -->
+    <circle cx="130" cy="210" r="14" fill="#5B7DBA"/>
+    <circle cx="130" cy="210" r="7" fill="#3E5A94"/>
+    <circle cx="270" cy="210" r="14" fill="#5B7DBA"/>
+    <circle cx="270" cy="210" r="7" fill="#3E5A94"/>
+
+    <!-- tête -->
+    <ellipse cx="200" cy="262" rx="94" ry="72" fill="#5B7DBA"/>
+    <ellipse cx="200" cy="292" rx="62" ry="36" fill="#DCE4F2"/>
+
+    <!-- joues -->
+    <circle cx="143" cy="282" r="13" fill="#C4B2FC" opacity="0.8"/>
+    <circle cx="257" cy="282" r="13" fill="#C4B2FC" opacity="0.8"/>
+
+    <!-- yeux -->
+    <circle cx="168" cy="240" r="10" fill="#2B3F6B"/>
+    <circle cx="171" cy="236" r="3.5" fill="#FFFFFF"/>
+    <circle cx="232" cy="240" r="10" fill="#2B3F6B"/>
+    <circle cx="235" cy="236" r="3.5" fill="#FFFFFF"/>
+
+    <!-- nez et bouche -->
+    <ellipse cx="200" cy="274" rx="15" ry="10" fill="#2B3F6B"/>
+    <path d="M200 284 L200 294 M200 294 C 194 302, 184 302, 180 296 M200 294 C 206 302, 216 302, 220 296"
+          fill="none" stroke="#2B3F6B" stroke-width="3.5" stroke-linecap="round"/>
+
+    <!-- moustaches -->
+    <g stroke="#2B3F6B" stroke-width="2.5" stroke-linecap="round" opacity="0.7">
+      <line x1="160" y1="286" x2="122" y2="278"/>
+      <line x1="160" y1="294" x2="122" y2="298"/>
+      <line x1="240" y1="286" x2="278" y2="278"/>
+      <line x1="240" y1="294" x2="278" y2="298"/>
+    </g>
+
+    <!-- livre ouvert -->
+    <path d="M200 372 L120 352 L120 452 L200 472 Z" fill="#A78BFA"/>
+    <path d="M200 372 L280 352 L280 452 L200 472 Z" fill="#8F72EE"/>
+    <path d="M200 380 L128 362 L128 446 L200 464 Z" fill="#FFFFFF"/>
+    <path d="M200 380 L272 362 L272 446 L200 464 Z" fill="#F2F6FB"/>
+    <line x1="200" y1="378" x2="200" y2="468" stroke="#3E5A94" stroke-width="3"/>
+    <g stroke="#C3CEE3" stroke-width="3" stroke-linecap="round">
+      <line x1="140" y1="382" x2="188" y2="394"/>
+      <line x1="140" y1="398" x2="188" y2="410"/>
+      <line x1="140" y1="414" x2="178" y2="424"/>
+      <line x1="212" y1="394" x2="260" y2="382"/>
+      <line x1="212" y1="410" x2="260" y2="398"/>
+      <line x1="212" y1="426" x2="250" y2="416"/>
+    </g>
+
+    <!-- pattes sur le livre -->
+    <ellipse cx="124" cy="405" rx="18" ry="14" fill="#5B7DBA"/>
+    <ellipse cx="276" cy="405" rx="18" ry="14" fill="#5B7DBA"/>
+
+    <!-- eau -->
+    <path d="M0 500 C 50 485, 90 515, 140 500 C 190 485, 230 515, 280 500 C 330 485, 370 515, 400 500 L400 600 L0 600 Z" fill="url(#eau)"/>
+    <path d="M0 515 C 50 502, 90 528, 140 515 C 190 502, 230 528, 280 515 C 330 502, 370 528, 400 515" fill="none" stroke="#FFFFFF" stroke-width="3" opacity="0.5"/>
+
+    <!-- texte -->
+    <text x="200" y="566" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="bold" fill="#FFFFFF">Couverture à venir</text>
+  </g>
+</svg>

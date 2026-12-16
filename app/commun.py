@@ -1,4 +1,5 @@
 # Fonctions partagées par toutes les pages · responsable : Fatiha
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -12,8 +13,8 @@ DOSSIER = Path(__file__).parent
 PALETTE = ["#5B7DBA", "#4FD1C5", "#A78BFA", "#7EA8F7",
            "#3E5A94", "#8EE3DB", "#C4B2FC", "#A9C6FA"]
 
-# Image affichée quand un livre n'a pas de couverture
-COUVERTURE_PAR_DEFAUT = "https://placehold.co/180x270/F2F6FB/5B7DBA?text=Pas+de+couverture"
+# Couverture par défaut : la loutre de la promo (fichier servi par Streamlit depuis app/static/)
+COUVERTURE_PAR_DEFAUT = "app/static/couverture_loutre.png"
 
 
 @st.cache_data
@@ -33,7 +34,16 @@ def charger_moteur():
 
 
 def url_couverture(cover_id, taille="M"):
-    """Couverture Open Library, ou image par défaut si le livre n'en a pas."""
+    """Couverture Open Library, ou la loutre si le livre n'en a pas."""
     if pd.isna(cover_id):
         return COUVERTURE_PAR_DEFAUT
     return f"https://covers.openlibrary.org/b/id/{int(cover_id)}-{taille}.jpg"
+
+
+def nettoyer_resume(texte):
+    """Retire les restes de liens des résumés (« [Source][1] [1]: https://… », URL seules)."""
+    if not isinstance(texte, str):
+        return "Pas de résumé disponible."
+    texte = re.split(r"\(?\[\s*source\s*\]", texte, flags=re.IGNORECASE)[0]
+    texte = re.sub(r"https?://\S+", "", texte)
+    return texte.strip() or "Pas de résumé disponible."

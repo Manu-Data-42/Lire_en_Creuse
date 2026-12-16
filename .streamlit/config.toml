@@ -1,8 +1,11 @@
 [theme]
 base = "light"
-primaryColor = "#5B7DBA"              # boutons, liens, éléments actifs (tableAccent)
-backgroundColor = "#F7F9FD"           # fond de page (page.background)
-secondaryBackgroundColor = "#F2F6FB"  # barre latérale, encadrés (secondaryBackground)
-textColor = "#2B3F6B"                 # texte (foreground)
+primaryColor = "#5B7DBA"
+backgroundColor = "#F7F9FD"
+secondaryBackgroundColor = "#F2F6FB"
+textColor = "#2B3F6B"
 font = "sans serif"
-baseRadius = "large"                  # coins arrondis, comme tes cartes Power BI
+baseRadius = "large"
+
+[server]
+enableStaticServing = true            # sert les fichiers de app/static/ (la loutre)
