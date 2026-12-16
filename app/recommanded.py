@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pandas as pd
 from sklearn.cluster import KMeans
 from sklearn.compose import ColumnTransformer
@@ -6,7 +8,7 @@ from sklearn.impute import SimpleImputer
 from sklearn.neighbors import NearestNeighbors
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, normalize
-from pathlib import Path
+
 
 # Warning une fois
 def trainfiveneighbors(
@@ -67,7 +69,13 @@ def trainfiveneighbors(
             ("num", num_pipeline, num),
             ("auteur", auteur_pipeline, ["auteur_1"]),
             ("theme", theme_pipeline, ["Thème"]),
-            ("sujets", TfidfVectorizer(analyzer=lambda x: x), "sujet_liste"),
+            (
+                "sujets",
+                TfidfVectorizer(
+                    analyzer=lambda x: x, min_df=0.01, max_df=0.85
+                ),
+                "sujet_liste",
+            ),  # min_df exclut les mots present dans les 1% des sujets mas_df exclut les mots presents dans plus de 85% des sujets
         ],
         transformer_weights={
             "num": numwheigts,
