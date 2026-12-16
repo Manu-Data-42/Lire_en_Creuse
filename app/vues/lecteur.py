@@ -36,6 +36,7 @@ def html(code):
 # ------------------------------------------------------------------
 def livres_proches(titre):
     """« Livres proches » : on ouvre l'Accueil avec ce livre déjà cherché."""
+    st.session_state["mode_recherche"] = "Titre"
     st.session_state["recherche"] = titre
     st.session_state["theme"] = None
     st.session_state["aller_a"] = "Accueil"
@@ -57,7 +58,7 @@ def carte_liste(livre, liste):
     auteur = escape(livre["auteur_1"]) if isinstance(livre["auteur_1"], str) else ""
     with st.container(border=True):
         html(f"""
-        <img src="{url_couverture(livre["cover_id"])}" alt=""
+        <img class="couverture" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"])}" alt=""
              onerror="this.src='{COUVERTURE_PAR_DEFAUT}'"
              style="width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:12px; display:block;">
         <div style="height:2.8em; overflow:hidden; font-weight:700; font-size:1.02rem; line-height:1.4em; margin-top:10px;
@@ -123,7 +124,7 @@ def afficher():
         formulaire_connexion(
             "lecteur", "Mon espace lecteur",
             "Connectez-vous pour garder vos coups de cœur et votre liste à lire.",
-            "Pas encore de compte ? Créez-le en un instant dans l'onglet « Créer mon compte ».",
+            "Pas encore de compte ? Créez-le en un instant dans l'onglet « Créer mon compte ».",
             inscription=True,
         )
         return

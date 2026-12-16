@@ -1,4 +1,5 @@
 # Page « Accueil » · responsable : Fatiha
+from datetime import date
 from html import escape
 
 import pandas as pd
@@ -30,7 +31,7 @@ def image_couverture(livre, badge=None):
                     f' border-radius:999px; background:#FFFFFF; color:#2B3F6B; font-size:13px;'
                     f' font-weight:700;">{badge}</span>')
     return (f'<div style="position:relative;">{pastille}'
-            f'<img src="{url_couverture(livre["cover_id"])}" alt=""'
+            f'<img class="couverture" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"])}" alt=""'
             f' onerror="this.src=\'{COUVERTURE_PAR_DEFAUT}\'"'
             f' style="width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:12px; display:block;"></div>')
 
@@ -99,7 +100,8 @@ def style_page():
         border-radius: 28px; padding: clamp(24px, 4vw, 44px); gap: 18px; margin-bottom: 20px;
     }
     .st-key-hero p { color: #FFFFFF; }
-    .st-key-recherche div[data-baseweb="select"] > div {
+    .st-key-recherche div[data-baseweb="select"] > div,
+    .st-key-recherche_auteur div[data-baseweb="select"] > div {
         min-height: 60px; font-size: 1.15rem; border-radius: 16px; border: none;
         background: #FFFFFF; box-shadow: 0 6px 20px rgba(43, 63, 107, 0.18);
     }
@@ -153,7 +155,7 @@ def fiche_livre(livre):
                 boutons_listes(livre, "fiche", compact=False)
 
 
-def carte_suggestion(livre, match=None, contexte="suggestion"):
+def carte_suggestion(livre, match=None, contexte="suggestion", bouton_proches=False):
     """Carte d'un livre : couverture (+ % de ressemblance), titre, auteur, note, résumé en popover."""
     i = infos(livre)
     with st.container(border=True):
@@ -168,6 +170,9 @@ def carte_suggestion(livre, match=None, contexte="suggestion"):
             st.markdown(f"**{livre['titre']}**")
             st.caption(" · ".join(p for p in [i["auteur"], i["annee"], i["theme"]] if p))
             st.write(nettoyer_resume(livre["resume"]))
+        if bouton_proches:
+            st.button("Livres proches", key=f"proches_{contexte}_{livre['work_id']}", icon=":material/auto_awesome:",
+                      on_click=voir_livres_proches, args=(livre["titre"],), use_container_width=True)
         boutons_listes(livre, contexte)
 
 
@@ -178,7 +183,7 @@ def carte_rayon(livre):
     with st.container(border=True):
         html(f"""
         <div style="display:flex; gap:14px; align-items:center;">
-            <img src="{url_couverture(livre["cover_id"], "S")}" alt=""
+            <img class="couverture" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"], "S")}" alt=""
                  onerror="this.src='{COUVERTURE_PAR_DEFAUT}'"
                  style="width:64px; aspect-ratio:2/3; object-fit:cover; border-radius:8px; flex:0 0 auto;">
             <div style="min-width:0;">
@@ -196,10 +201,103 @@ def carte_rayon(livre):
 
 
 # ------------------------------------------------------------------
+# Page d'ouverture (avant toute recherche) : « Comment ça marche ? » et « Le livre du jour »
+# ------------------------------------------------------------------
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+        "septembre", "octobre", "novembre", "décembre"]
+
+
+def comment_ca_marche(nb_livres):
+    etapes = [
+        ("1", "Choisissez un livre", "Un livre que vous avez aimé, ou laissez-vous surprendre.", "#E4ECFA", "#3E5A94"),
+        ("2", "Nous le comparons", f"Aux {nb_livres:,} livres du réseau : sujets, genre, époque.".replace(",", " "),
+         "#DDF4F1", "#1F6F69"),
+        ("3", "Découvrez 5 lectures", "Des livres proches, disponibles en français dans le réseau.",
+         "#EEE8FD", "#6A4BC4"),
+    ]
+    cartes = "".join(f"""
+    <div style="background:#FFFFFF; border:1px solid #DCE4F2; border-radius:20px; padding:20px;
+                display:flex; gap:16px; align-items:flex-start;">
+        <span style="flex:0 0 48px; height:48px; border-radius:999px; background:{fond}; color:{encre};
+                     display:flex; align-items:center; justify-content:center; font-weight:700; font-size:1.25rem;">{num}</span>
+        <div><div style="font-weight:700; font-size:1.1rem;">{titre}</div>
+             <div style="color:#4A5F8C; line-height:1.5; margin-top:4px;">{texte}</div></div>
+    </div>""" for num, titre, texte, fond, encre in etapes)
+    titre_section("Comment ça marche ?", "Trois étapes, pas besoin de compte.")
+    html(f'<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px;">{cartes}</div>')
+
+
+def choisir_livre_du_jour(livres):
+    """Un livre bien noté, en français, avec couverture et résumé ; le même toute la journée pour tous."""
+    candidats = livres[livres["disponible_fr"].astype(bool) & livres["cover_id"].notna()
+                       & livres["resume"].notna() & (livres["nb_notes"] >= 20)]
+    candidats = candidats.nlargest(300, "moy_pondere").sort_values("work_id")
+    return candidats.iloc[date.today().toordinal() % len(candidats)]
+
+
+def voir_livres_proches(titre):
+    st.session_state["mode_recherche"] = "Titre"
+    st.session_state["recherche"] = titre
+    st.session_state["theme"] = None
+
+
+def livre_du_jour(livres):
+    livre = choisir_livre_du_jour(livres)
+    i = infos(livre)
+    aujourdhui = date.today()
+    etiquette = f"Le livre du jour · {JOURS[aujourdhui.weekday()]} {aujourdhui.day} {MOIS[aujourdhui.month - 1]}"
+    resume = nettoyer_resume(livre["resume"])
+    resume = escape(resume[:320].rsplit(" ", 1)[0] + "…" if len(resume) > 320 else resume)
+    pastilles = "".join(
+        f'<span style="padding:6px 14px; border-radius:999px; background:#F2F6FB; font-size:0.95rem;">{p}</span>'
+        for p in [i["theme"], i["annee"], f'Note des lecteurs {i["note"]} / 5' if i["note"] else ""] if p)
+
+    st.write("")
+    with st.container(border=True):
+        col_image, col_texte = st.columns([1, 4], gap="large")
+        with col_image:
+            html(image_couverture(livre))
+        with col_texte:
+            html(f"""
+            <span style="display:inline-block; padding:5px 12px; border-radius:999px; background:#EEE8FD; color:#6A4BC4;
+                         font-size:0.8rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase;">{etiquette}</span>
+            <div style="font-size:1.9rem; font-weight:700; color:#2B3F6B; margin-top:10px;">{i["titre"]}</div>
+            <div style="font-size:1.1rem; font-weight:600; margin-top:4px;">{i["auteur"]}</div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;">{pastilles}</div>
+            <div style="font-size:1.05rem; line-height:1.6;">{resume}</div>
+            """)
+            col_bouton, col_listes, _ = st.columns([1.4, 1.6, 1], vertical_alignment="center")
+            with col_bouton:
+                st.button("Voir les livres proches", key="jour_proches", type="primary", icon=":material/auto_awesome:",
+                          on_click=voir_livres_proches, args=(livre["titre"],), use_container_width=True)
+            with col_listes:
+                boutons_listes(livre, "jour", compact=False)
+            st.caption("Un nouveau livre chaque jour, choisi parmi les mieux notés et disponibles en français.")
+
+
+def livres_de_l_auteur(livres, auteur):
+    """Tous les livres d'un auteur (en 1er, 2e ou 3e auteur), du mieux noté au moins bien noté."""
+    du_auteur = livres[(livres[["auteur_1", "auteur_2", "auteur_3"]] == auteur).any(axis=1)]
+    du_auteur = du_auteur.sort_values("moy_pondere", ascending=False)
+    nb = len(du_auteur)
+    titre_section(f"Les livres de {escape(auteur)}",
+                  f"{nb} livre{'s' if nb > 1 else ''} dans le réseau, du mieux noté au moins bien noté. "
+                  "Cliquez sur « Livres proches » pour des idées de lecture.")
+    for debut in range(0, min(nb, 10), 5):
+        for col, (_, livre) in zip(st.columns(5), du_auteur.iloc[debut:debut + 5].iterrows()):
+            with col:
+                carte_suggestion(livre, contexte="auteur", bouton_proches=True)
+    if nb > 10:
+        st.caption(f"Les 10 mieux notés sur {nb}.")
+
+
+# ------------------------------------------------------------------
 # Les actions des boutons
 # ------------------------------------------------------------------
 def livre_au_hasard(titres):
     """« Surprenez-moi » : choisit un livre au hasard dans la recherche."""
+    st.session_state["mode_recherche"] = "Titre"
     st.session_state["recherche"] = titres.sample(1).iloc[0]
     st.session_state["theme"] = None
 
@@ -211,6 +309,7 @@ def choisir_theme(theme):
     else:
         st.session_state["theme"] = theme
         st.session_state["recherche"] = None
+        st.session_state["recherche_auteur"] = None
 
 
 # ------------------------------------------------------------------
@@ -225,12 +324,20 @@ def afficher():
     with st.container(key="hero"):
         titre_bandeau()
 
-        # 1. Recherche + « Surprenez-moi »
+        # 1. Recherche par titre ou par auteur + « Surprenez-moi »
+        mode = st.radio("Chercher par", ["Titre", "Auteur"], horizontal=True, key="mode_recherche")
+        titre = auteur = None
         col_recherche, col_hasard = st.columns([4, 1], vertical_alignment="center")
         with col_recherche:
-            titre = st.selectbox("Un livre que vous avez aimé", titres, index=None,
-                                 placeholder="Tapez un titre, par exemple Misery",
-                                 key="recherche", label_visibility="collapsed")
+            if mode == "Titre":
+                titre = st.selectbox("Un livre que vous avez aimé", titres, index=None,
+                                     placeholder="Tapez un titre, par exemple Misery",
+                                     key="recherche", label_visibility="collapsed")
+            else:
+                auteurs = sorted(pd.unique(livres[["auteur_1", "auteur_2", "auteur_3"]].stack().dropna()))
+                auteur = st.selectbox("Un auteur que vous aimez", auteurs, index=None,
+                                      placeholder="Tapez un auteur, par exemple Agatha Christie",
+                                      key="recherche_auteur", label_visibility="collapsed")
         with col_hasard:
             st.button("Surprenez-moi", key="surprise", on_click=livre_au_hasard,
                       args=(titres,), use_container_width=True)
@@ -270,7 +377,11 @@ def afficher():
                 with col:
                     carte_rayon(livre_rayon)
 
-    # 4. Un thème choisi : ses coups de cœur
+    # 4. Un auteur choisi : ses livres
+    elif auteur:
+        livres_de_l_auteur(livres, auteur)
+
+    # 5. Un thème choisi : ses coups de cœur
     elif theme:
         titre_section(f"Les coups de cœur des lecteurs · {NOMS_THEMES[theme]}",
                       "Les livres les mieux notés de ce rayon.")
@@ -279,3 +390,8 @@ def afficher():
         for col, (_, livre) in zip(st.columns(5), meilleurs.iterrows()):
             with col:
                 carte_suggestion(livre)
+
+    # 6. Rien de choisi : page d'ouverture
+    else:
+        comment_ca_marche(len(livres))
+        livre_du_jour(livres)

@@ -49,3 +49,8 @@ def basculer(identifiant, liste, work_id):
     else:
         tout = pd.concat([tout, pd.DataFrame([[identifiant, work_id, liste]], columns=COLONNES)])
     tout.to_csv(FICHIER, index=False)
+
+
+def toutes_les_listes():
+    """Toutes les lignes de toutes les listes (pour les statistiques de l'espace pro)."""
+    return _lire()

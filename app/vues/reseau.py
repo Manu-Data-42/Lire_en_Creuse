@@ -4,26 +4,31 @@ import base64
 from html import escape
 from pathlib import Path
 
+import pandas as pd
+import plotly.graph_objects as go
+import requests
 import streamlit as st
 
 from commun import charger_livres
 
 ASSETS = Path(__file__).parent.parent / "assets"
+CACHE_CARTE = Path(__file__).parent.parent / "data" / "mediatheques.csv"
+COULEURS = ["#5B7DBA", "#2A8F87", "#7A5BD6", "#5B7DBA", "#2A8F87"]
 
 MEDIATHEQUES = [
-    {"nom": "La petite Bibliothèque", "commune": "Saint-Pardoux-le-Bois", "depuis": 1998,
+    {"nom": "La petite Bibliothèque", "commune": "Saint-Pardoux-le-Bois", "commune_carte": "Saint-Pardoux-les-Cards", "depuis": 1998,
      "texte": "Le local historique, celui d'Huguette.", "image": "la_petite_bibliotheque.webp",
      "horaires": ["Mercredi : 14 h – 18 h", "Samedi : 10 h – 12 h"]},
-    {"nom": "Le Moulin des Livres", "commune": "Chambon-sur-Creuse", "depuis": 2004,
+    {"nom": "Le Moulin des Livres", "commune": "Chambon-sur-Creuse", "commune_carte": "Chambon-sur-Voueize", "depuis": 2004,
      "texte": "Un ancien moulin, avec un coin tisane.", "image": "Le Moulin des Livres.webp",
      "horaires": ["Mardi et jeudi : 14 h – 18 h", "Samedi : 9 h 30 – 12 h 30"]},
-    {"nom": "La Maison de la Lecture", "commune": "Ladapeyre", "depuis": 2009,
+    {"nom": "La Maison de la Lecture", "commune": "Ladapeyre", "commune_carte": "Ladapeyre", "depuis": 2009,
      "texte": "La plus grande, avec un rayon en grands caractères.", "image": "La Maison de la Lecture.webp",
      "horaires": ["Du mardi au vendredi : 10 h – 12 h et 14 h – 18 h", "Samedi : 10 h – 17 h"]},
-    {"nom": "Le Relais des Lecteurs", "commune": "Bonnat-les-Pins", "depuis": 2015,
+    {"nom": "Le Relais des Lecteurs", "commune": "Bonnat-les-Pins", "commune_carte": "Bonnat", "depuis": 2015,
      "texte": "Prête des livres à domicile.", "image": "Le Relais des Lecteurs.webp",
      "horaires": ["Lundi et mercredi : 9 h – 12 h", "Livraison à domicile le jeudi, sur rendez-vous"]},
-    {"nom": "L'Escale", "commune": "Nouzerines", "depuis": 2021,
+    {"nom": "L'Escale", "commune": "Nouzerines", "commune_carte": "Nouzerines", "depuis": 2021,
      "texte": "Ateliers numériques pour seniors.", "image": "L'escale.webp",
      "horaires": ["Mercredi : 14 h – 19 h", "Vendredi : 14 h – 18 h (ateliers numériques)"]},
 ]
@@ -149,9 +154,87 @@ def citation():
 </figure>""")
 
 
+# ------------------------------------------------------------------
+# La carte : géocodage des communes (API Adresse de l'IGN), une seule fois,
+# puis les coordonnées sont gardées dans data/mediatheques.csv
+# « commune_carte » : la vraie commune la plus proche quand le nom du client est inventé
+# ------------------------------------------------------------------
+def geocoder(commune):
+    """(latitude, longitude) d'une commune de la Creuse (département 23), ou None."""
+    for url in ["https://data.geopf.fr/geocodage/search", "https://api-adresse.data.gouv.fr/search/"]:
+        try:
+            reponse = requests.get(url, params={"q": commune, "type": "municipality", "limit": 5}, timeout=10)
+            for resultat in reponse.json().get("features", []):
+                if resultat["properties"].get("context", "").startswith("23"):
+                    longitude, latitude = resultat["geometry"]["coordinates"]
+                    return latitude, longitude
+        except (requests.RequestException, ValueError, KeyError):
+            continue
+    return None
+
+
+@st.cache_data
+def coordonnees():
+    """Les 5 médiathèques avec leurs coordonnées (lues dans le cache, ou géocodées puis enregistrées)."""
+    if CACHE_CARTE.exists():
+        return pd.read_csv(CACHE_CARTE)
+    lignes = []
+    for numero, media in enumerate(MEDIATHEQUES, start=1):
+        position = geocoder(media["commune_carte"])
+        if position:
+            lignes.append({"numero": numero, "nom": media["nom"], "commune": media["commune"],
+                           "lat": position[0], "lon": position[1]})
+    table = pd.DataFrame(lignes)
+    if len(table) == len(MEDIATHEQUES):   # on n'enregistre que si tout a été trouvé
+        table.to_csv(CACHE_CARTE, index=False)
+    return table
+
+
+def carte_reseau():
+    points = coordonnees()
+    if points.empty:
+        st.info("La carte n'a pas pu être chargée (pas de connexion internet ?).")
+        return
+    horaires = {m["nom"]: "<br>".join(m["horaires"]) for m in MEDIATHEQUES}
+    bulles = [f"<b>{nom}</b><br>{commune}<br><br>{horaires[nom]}"
+              for nom, commune in zip(points["nom"], points["commune"])]
+
+    # carte Plotly : fond de plan libre (Carto), un point numéroté par médiathèque
+    # (Scattermap pour les versions récentes de Plotly, Scattermapbox pour les plus anciennes)
+    Trace = go.Scattermap if hasattr(go, "Scattermap") else go.Scattermapbox
+    figure = go.Figure(Trace(
+        lat=points["lat"], lon=points["lon"], mode="markers+text",
+        marker=dict(size=30, color=[COULEURS[(n - 1) % len(COULEURS)] for n in points["numero"]]),
+        text=points["numero"].astype(str), textfont=dict(color="white", size=14),
+        textposition="middle center", hovertext=bulles, hoverinfo="text",
+    ))
+    fond = dict(style="carto-positron", zoom=9.2,
+                center=dict(lat=points["lat"].mean(), lon=points["lon"].mean()))
+    figure.update_layout(height=420, margin=dict(l=0, r=0, t=0, b=0), showlegend=False,
+                         hoverlabel=dict(bgcolor="#2B3F6B", font_color="white"),
+                         **({"map": fond} if Trace is go.Scattermap else {"mapbox": fond}))
+
+    gauche, droite = st.columns([2, 1], gap="large")
+    with gauche:
+        with st.container(key="carte_arrondie"):
+            html("<style>.st-key-carte_arrondie { border-radius: 24px; overflow: hidden; }</style>")
+            st.plotly_chart(figure, use_container_width=True, config={"scrollZoom": True, "displayModeBar": False})
+    with droite:
+        legende = "".join(
+            f'<li style="margin-bottom:.8rem"><b>{escape(m["nom"])}</b><br>'
+            f'<span style="color:#4A5F8C;font-size:.9rem">{escape(m["commune"])}</span></li>'
+            for m in MEDIATHEQUES)
+        html(f'<ol style="background:#FFFFFF;border:1px solid #DCE4F2;border-radius:24px;'
+             f'padding:1.3rem 1.3rem 1rem 2.6rem;margin:0">{legende}'
+             f'<li style="list-style:none;margin-left:-1.3rem;padding-top:.6rem;border-top:1px solid #DCE4F2;'
+             f'color:#4A5F8C;font-size:.9rem">Survolez un point pour voir les horaires.</li></ol>')
+    st.write("")
+
+
 def nos_mediatheques():
     st.header("Nos cinq médiathèques")
     st.write("Un territoire rural, des lieux de vie proches de chez vous.")
+    carte_reseau()
     # les 5 cartes dans une seule grille HTML : elles ont toutes la même hauteur,
     # et passent à la ligne toutes seules sur un petit écran
     cartes = ""
@@ -177,7 +260,7 @@ def appel_a_l_action():
     with st.container(key="appel"):
         texte, bouton = st.columns([3, 1.2], vertical_alignment="center")
         with texte:
-            html("<h3>Vous ne savez plus quoi lire ?</h3>"
+            html("<h3>Vous ne savez plus quoi lire ?</h3>"
                  "<p>Donnez-nous un livre que vous avez aimé, on s'occupe du reste.</p>")
         with bouton:
             st.button("Trouver ma prochaine lecture", on_click=aller_accueil,

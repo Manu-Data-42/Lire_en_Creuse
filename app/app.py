@@ -1,16 +1,17 @@
-# Application « Que lire ensuite ? » · Réseau Lire en Creuse Bruyere
+# Application « Que lire ensuite ? » · Réseau Lire en Creuse Bruyere
 # Lancement : streamlit run app/app.py (depuis la racine du dépôt)
 from pathlib import Path
 
 import streamlit as st
 from streamlit_option_menu import option_menu
 
-from vues import accueil, reseau, lecteur, contact, admin, confidentialite
+from connexion import est_connecte
+from vues import accueil, reseau, lecteur, contact, admin, confidentialite, messages
 
 ASSETS = Path(__file__).parent / "assets"
 
 # Titre et icône de l'onglet du navigateur
-st.set_page_config(page_title="Que lire ensuite ? · Lire en Creuse",
+st.set_page_config(page_title="Que lire ensuite ? · Lire en Creuse",
                    page_icon=str(ASSETS / "icone_lire_en_creuse_datapulse.png"),
                    layout="wide")
 
@@ -20,6 +21,12 @@ st.set_page_config(page_title="Que lire ensuite ? · Lire en Creuse",
 st.markdown("""
 <style>
 .block-container { max-width: 1250px; margin: auto; }
+/* couvertures : un fond animé (« chargement ») s'affiche tant que l'image Open Library n'est pas arrivée */
+img.couverture {
+    background: linear-gradient(100deg, #E4ECFA 30%, #F7F9FD 50%, #E4ECFA 70%);
+    background-size: 200% 100%; animation: chargement 1.3s ease-in-out infinite;
+}
+@keyframes chargement { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 section[data-testid="stSidebar"] .stButton button { justify-content: flex-start; color: #4A5F8C; }
 
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]:has(.st-key-menu_bas) {
@@ -31,8 +38,19 @@ section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]:has(.st-key-men
 }
 .st-key-menu_bas { border-top: 1px solid #DCE4F2; padding-top: 0.5rem; gap: 0; }
 .st-key-menu_bas .stButton button { font-size: 0.9rem; }
+.st-key-alerte_messages button {
+    width: 100%; justify-content: flex-start; background: #EEE8FD; border: none; border-radius: 14px;
+    min-height: 48px; margin-bottom: 0.4rem;
+}
+.st-key-alerte_messages button p { color: #6A4BC4 !important; font-weight: 700; }
+.st-key-alerte_messages button:hover { background: #E2D8FC; }
+.st-key-taille_texte [data-testid="stButtonGroup"] { width: 100%; }
+.st-key-taille_texte button { flex: 1; font-weight: 700; }
 </style>
 """, unsafe_allow_html=True)
+
+# Taille de base du texte (toutes les tailles du site en « rem » en dépendent)
+TAILLES_TEXTE = {"A": "16px", "A+": "18px", "A++": "20px"}
 
 # Menu principal : les pages pour les lecteurs
 PAGES = {
@@ -48,6 +66,12 @@ PAGES_BAS = {
     "Confidentialité": (":material/lock:", confidentialite),
 }
 
+def ouvrir_messages():
+    """Clic sur l'alerte du menu : ouvre l'espace pro directement sur les messages."""
+    st.session_state["page_bas"] = "Espace professionnel"
+    st.session_state["vue_pro"] = "messages"
+
+
 # Une page peut demander d'ouvrir une autre page du menu (ex. bouton « Trouver ma prochaine lecture »)
 aller_a = st.session_state.pop("aller_a", None)
 if aller_a is not None:
@@ -59,6 +83,9 @@ with st.sidebar:
                         default_index=0, key="menu",
                         manual_select=list(PAGES).index(aller_a) if aller_a else None)
 
+    # Taille du texte, pour nos lecteurs seniors : agrandit tout le site (le choix reste actif sur toutes les pages)
+    taille = st.segmented_control("Taille du texte", list(TAILLES_TEXTE), default="A", key="taille_texte") or "A"
+
     # Un nouveau clic dans le menu principal referme une page du bas
     if st.session_state.get("menu_precedent") != choix:
         st.session_state["page_bas"] = None
@@ -66,9 +93,18 @@ with st.sidebar:
 
     # Les liens du bas, regroupés dans un bloc que le CSS colle en bas du menu
     with st.container(key="menu_bas"):
+        # alerte « messages à traiter » : visible seulement pour un compte pro connecté
+        attente = messages.nb_a_traiter() if est_connecte("pro") else 0
+        if attente:
+            st.button(f"{attente} message{'s' if attente > 1 else ''} à traiter", key="alerte_messages",
+                      icon=":material/mark_email_unread:", on_click=ouvrir_messages)
         for nom, (icone, _) in PAGES_BAS.items():
             if st.button(nom, key=f"bas_{nom}", type="tertiary", icon=icone):
                 st.session_state["page_bas"] = nom
+                st.session_state["vue_pro"] = "tableau"   # l'espace pro s'ouvre sur le tableau de bord
+
+# Applique la taille du texte choisie
+st.markdown(f"<style>html {{ font-size: {TAILLES_TEXTE[taille]} !important; }}</style>", unsafe_allow_html=True)
 
 # Affiche la page choisie
 page_bas = st.session_state.get("page_bas")

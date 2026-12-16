@@ -15,15 +15,45 @@ GENRES = ["Romans", "Policiers", "Histoire", "Biographies", "Vie pratique", "Gra
 
 CSS = """
 <style>
-[class*="st-key-blanc_"] {
-    background: #FFFFFF; border: 1px solid #DCE4F2; border-radius: 24px; padding: 1.4rem 1.6rem;
+/* bandeau d'en-tête en dégradé, comme l'accueil */
+.bandeau-contact {
+    border-radius: 28px; padding: 2.2rem 2.6rem; margin-bottom: 1.2rem; color: #FFFFFF;
+    background: linear-gradient(135deg, #2A8F87 0%, #3E5A94 55%, #7A5BD6 100%);
 }
-.st-key-venir {
-    background: #EAF0FA; border-radius: 24px; padding: 1.4rem 1.6rem;
+.bandeau-contact .surtitre { font-size: .85rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.bandeau-contact h1 { margin: .4rem 0; padding: 0; font-size: 2.3rem; color: #FFFFFF; }
+.bandeau-contact p { margin: 0; font-size: 1.1rem; }
+
+/* titres de bloc avec une icône dans une pastille */
+.titre-bloc { display: flex; align-items: center; gap: .7rem; font-size: 1.35rem; font-weight: 700;
+              color: #2B3F6B; margin-bottom: .6rem; }
+.titre-bloc .icone { width: 2.4rem; height: 2.4rem; border-radius: 12px; display: inline-flex;
+                     align-items: center; justify-content: center; font-size: 1.2rem; }
+
+/* 1. votre message : carte blanche */
+.st-key-bloc_message { background: #FFFFFF; border: 1px solid #DCE4F2; border-radius: 24px; padding: 1.4rem 1.6rem; }
+.st-key-bloc_message .icone { background: #E4ECFA; }
+
+/* 2. questionnaire : violet clair, réponses choisies en violet */
+.st-key-bloc_avis { background: #F4F0FE; border: 1px solid #E2D8FC; border-radius: 24px; padding: 1.4rem 1.6rem; }
+.st-key-bloc_avis .icone { background: #FFFFFF; }
+.st-key-bloc_avis button[data-testid="stBaseButton-pillsActive"],
+.st-key-bloc_avis button[data-testid="stBaseButton-segmented_controlActive"] {
+    background: #7A5BD6; border-color: #7A5BD6; color: #FFFFFF;
 }
-[class*="st-key-blanc_"] button[data-testid="stBaseButton-primaryFormSubmit"] {
+.st-key-bloc_avis button[data-testid="stBaseButton-pillsActive"] p,
+.st-key-bloc_avis button[data-testid="stBaseButton-segmented_controlActive"] p { color: #FFFFFF; font-weight: 700; }
+
+/* 3. venez nous voir : turquoise clair */
+.st-key-bloc_venir { background: #E6F6F4; border: 1px solid #C5EAE5; border-radius: 24px; padding: 1.4rem 1.6rem; }
+.st-key-bloc_venir .icone { background: #FFFFFF; }
+.st-key-bloc_venir button p { color: #1F6F69 !important; font-weight: 700; }
+
+/* boutons d'envoi */
+[class*="st-key-bloc_"] button[data-testid="stBaseButton-primaryFormSubmit"] {
     min-height: 52px; padding: 0 2rem; background: #3E5A94; border: none; font-weight: 700;
 }
+.st-key-bloc_avis button[data-testid="stBaseButton-primaryFormSubmit"] { background: #6A4BC4; }
 </style>
 """
 
@@ -42,9 +72,13 @@ def aller_mediatheques():
     st.session_state["aller_a"] = "Nos médiathèques"
 
 
+def titre_bloc(icone, texte):
+    html(f'<div class="titre-bloc"><span class="icone">{icone}</span>{texte}</div>')
+
+
 def formulaire_message():
-    with st.container(key="blanc_message"):
-        st.subheader("Votre message")
+    with st.container(key="bloc_message"):
+        titre_bloc("✉️", "Votre message")
         with st.form("message", border=False):
             col_nom, col_mail = st.columns(2)
             nom = col_nom.text_input("Votre nom")
@@ -79,13 +113,13 @@ def formulaire_message():
 
 
 def questionnaire():
-    with st.container(key="blanc_avis"):
-        st.subheader("Le service vous a aidé ?")
+    with st.container(key="bloc_avis"):
+        titre_bloc("⭐", "Le service vous a aidé ?")
         st.caption("Votre avis nous aide à l'améliorer.")
         with st.form("avis", border=False, clear_on_submit=True):
-            aide = st.segmented_control("Le service vous a aidé ?", ["Oui", "Un peu", "Non"],
+            aide = st.segmented_control("Le service vous a aidé ?", ["Oui", "Un peu", "Non"],
                                         label_visibility="collapsed")
-            genres = st.pills("Quels livres aimeriez-vous voir plus ?", GENRES, selection_mode="multi")
+            genres = st.pills("Quels livres aimeriez-vous voir plus ?", GENRES, selection_mode="multi")
             envoye = st.form_submit_button("Envoyer mon avis", type="primary", use_container_width=True)
 
         if envoye:
@@ -100,20 +134,23 @@ def questionnaire():
 
 
 def venez_nous_voir():
-    with st.container(key="venir"):
-        st.subheader("Ou venez nous voir")
+    with st.container(key="bloc_venir"):
+        titre_bloc("📍", "Ou venez nous voir")
         st.write("Cinq médiathèques vous accueillent près de chez vous.")
         # numéro fictif : plage 05 36 49 réservée par l'Arcep aux œuvres de fiction, attribuée à personne
-        st.write("Téléphone : 05 36 49 23 00")
+        html('<p>Téléphone : <b style="font-size:1.1rem">05 36 49 23 00</b></p>')
         st.button("Voir nos médiathèques et leurs horaires", type="tertiary",
                   icon=":material/arrow_forward:", on_click=aller_mediatheques, key="vers_mediatheques")
 
 
 def afficher():
     html(CSS)
-    st.caption("NOUS CONTACTER")
-    st.title("Une question, une idée de lecture ?")
-    st.write("Écrivez-nous : une bibliothécaire du réseau vous répond.")
+    html("""
+    <div class="bandeau-contact">
+        <span class="surtitre">Nous contacter</span>
+        <h1>Une question, une idée de lecture ?</h1>
+        <p>Écrivez-nous : une bibliothécaire du réseau vous répond.</p>
+    </div>""")
 
     gauche, droite = st.columns([2, 1], gap="large")
     with gauche:

@@ -10,7 +10,7 @@ from matplotlib.colors import LinearSegmentedColormap, PowerNorm
 
 from commun import charger_livres, PALETTE
 from connexion import est_connecte, formulaire_connexion, bouton_deconnexion, utilisateur
-from vues import comptes
+from vues import comptes, messages, palmares
 
 BLEU_TEXTE = "#2B3F6B"
 FOND_CARTE = "#EAF0FA"  # teinte très légère des cartes
@@ -65,10 +65,6 @@ CSS_PAGE = f"""
 }}
 .badge-filtre {{ background: #E4ECFA; color: #3E5A94; }}
 .badge-tout {{ background: #EEE8FD; color: #6A4BC4; }}
-/* titre d'action : toujours la hauteur de 2 lignes, pour que les cartes d'une rangée soient alignées */
-.titre-action {{ font-size: 1.05rem; font-weight: 700; color: {BLEU_TEXTE}; margin: 0.35rem 0 0.2rem;
-                 line-height: 1.35; height: 2.7em; overflow: hidden;
-                 display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }}
 .groupe-kpi {{ font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em;
                text-transform: uppercase; color: #4A5F8C; margin-bottom: 0.25rem; }}
 </style>
@@ -399,52 +395,8 @@ def nombre(n):
     return f"{n:,}".replace(",", " ")
 
 
-def auteurs_par_livre(livres):
-    # une ligne par couple (livre, auteur), comme dans les graphiques
-    return (livres.melt(id_vars="work_id", value_vars=["auteur_1", "auteur_2", "auteur_3"],
-                        value_name="auteur")
-            .dropna(subset=["auteur"]).drop_duplicates(["work_id", "auteur"]))
-
-
-# Titres d'action : la phrase dit ce qu'il faut retenir, elle se recalcule avec le filtre.
-# Si le calcul échoue (trop peu de livres), on garde un titre neutre.
-
-def titre_repartition(livres):
-    parts = livres["Thème"].value_counts(normalize=True)
-    return f"Les {nom_theme(parts.index[0]).lower()} font {parts.iloc[0]:.0%} du catalogue".replace("%", " %")
-
-
-def titre_decennies(livres):
-    top = auteurs_par_livre(livres)["auteur"].value_counts().index[:2]
-    return f"{top[0]} et {top[1]}, les auteurs les plus présents"
-
-
-def titre_engagement(livres):
-    total = livres["nb_deja_lu"] + livres["nb_en_cours"] + livres["nb_veut_lire"]
-    return f"{livres.loc[total.idxmax(), 'titre']}, le livre le plus suivi par les lecteurs"
-
-
-def titre_themes_lecteurs(livres):
-    par_theme = livres.groupby("Thème").agg(livres=("work_id", "count"), lecteurs=("nb_lecteurs", "sum"))
-    ecart = (par_theme / par_theme.sum())["lecteurs"] - (par_theme / par_theme.sum())["livres"]
-    return f"{nom_theme(ecart.idxmax())} : plus lu que sa place au catalogue"
-
-
-def titre_pages(livres):
-    annee = livres["annee_premiere_publication_clean"]
-    avant = livres.loc[annee.between(1950, 1979), "nb_pages_median"].median()
-    apres = livres.loc[annee >= 2000, "nb_pages_median"].median()
-    sens = "plus longs" if apres > avant else "plus courts"
-    return f"Les livres récents sont {sens} : {apres:.0f} pages depuis 2000, {avant:.0f} avant 1980"
-
-
-def titre_top50(livres, nb_top=50):
-    compte = auteurs_par_livre(livres.nlargest(nb_top, "moy_pondere"))["auteur"].value_counts()
-    return f"{compte.index[0]}, {compte.iloc[0]} livres parmi les {nb_top} mieux notés"
-
-
-def bloc_graphique(cle, fonction_titre, titre_neutre, fonction_graphique, livres, portee, aide, theme):
-    # une carte = un badge (si un thème est choisi) + un titre d'action + le graphique de Johann
+def bloc_graphique(cle, fonction_graphique, livres, portee, aide, theme):
+    # une carte = un badge (si un thème est choisi) + le graphique de Johann (avec son propre titre)
     # badge : le nom du thème sur les graphiques qui changent, « Tous les thèmes » sur les autres
     with carte(cle):
         if theme in (None, "Tous"):
@@ -453,11 +405,8 @@ def bloc_graphique(cle, fonction_titre, titre_neutre, fonction_graphique, livres
             badge = f'<span class="badge badge-filtre">{nom_theme(theme)}</span>'
         else:
             badge = '<span class="badge badge-tout">Tous les thèmes</span>'
-        try:
-            titre = fonction_titre(livres)
-        except Exception:
-            titre = titre_neutre
-        st.markdown(f'{badge}<p class="titre-action">{titre}</p>', unsafe_allow_html=True)
+        if badge:
+            st.markdown(badge, unsafe_allow_html=True)
         try:
             afficher_figure(fonction_graphique(livres))
         except Exception:
@@ -473,7 +422,7 @@ def afficher():
         formulaire_connexion(
             "pro", "Espace professionnel",
             "Réservé aux équipes des médiathèques du réseau.",
-            "Pas d'accès ? Demandez-le à la coordination du réseau.",
+            "Pas d'accès ? Demandez-le à la coordination du réseau.",
         )
         return
 
@@ -489,6 +438,14 @@ def afficher():
     with droite:
         st.caption(f"Connecté : {utilisateur()['identifiant']}")
         bouton_deconnexion("deconnexion_pro")
+
+    # vue « messages » : ouverte depuis l'alerte du menu de gauche
+    if st.session_state.get("vue_pro") == "messages":
+        st.button("Retour au tableau de bord", icon=":material/arrow_back:", type="tertiary",
+                  on_click=lambda: st.session_state.update(vue_pro="tableau"), key="retour_tableau")
+        st.subheader("Messages des lecteurs")
+        messages.afficher()
+        return
 
     # 3) filtre par thème : il s'applique aux KPI et aux graphiques marqués « Suit le filtre »
     themes = ["Tous"] + sorted(livres["Thème"].dropna().unique())
@@ -547,31 +504,33 @@ def afficher():
         st.subheader("1 · Ce que contient le catalogue")
         g, d = st.columns(2, gap="large")
         with g:
-            bloc_graphique("theme", titre_repartition, "Répartition par thème",
-                           graphique_repartition, livres, TOUT_CATALOGUE, aide_repartition, choix)
+            bloc_graphique("theme", graphique_repartition, livres, TOUT_CATALOGUE, aide_repartition, choix)
         with d:
-            bloc_graphique("decennies", titre_decennies, "Les auteurs les plus présents",
-                           graphique_decennies, livres_f, SUIT_FILTRE, aide_decennies, choix)
+            bloc_graphique("decennies", graphique_decennies, livres_f, SUIT_FILTRE, aide_decennies, choix)
 
         st.subheader("2 · Ce que les lecteurs aiment")
         g, d = st.columns(2, gap="large")
         with g:
-            bloc_graphique("engagement", titre_engagement, "Les livres les plus suivis",
-                           graphique_engagement, livres_f, SUIT_FILTRE, aide_engagement, choix)
+            bloc_graphique("engagement", graphique_engagement, livres_f, SUIT_FILTRE, aide_engagement, choix)
         with d:
-            bloc_graphique("themes", titre_themes_lecteurs, "Catalogue et lecteurs par thème",
-                           graphique_themes_lecteurs, livres, TOUT_CATALOGUE, aide_themes, choix)
+            bloc_graphique("themes", graphique_themes_lecteurs, livres, TOUT_CATALOGUE, aide_themes, choix)
 
         st.subheader("3 · Comment le catalogue évolue")
         g, d = st.columns(2, gap="large")
         with g:
-            bloc_graphique("pages", titre_pages, "Le nombre de pages au fil des années",
-                           graphique_pages, livres_f, SUIT_FILTRE, aide_pages, choix)
+            bloc_graphique("pages", graphique_pages, livres_f, SUIT_FILTRE, aide_pages, choix)
         with d:
-            bloc_graphique("top50", titre_top50, "Les auteurs les mieux notés",
-                           graphique_auteurs_top50, livres_f, SUIT_FILTRE, aide_top50, choix)
+            bloc_graphique("top50", graphique_auteurs_top50, livres_f, SUIT_FILTRE, aide_top50, choix)
 
-    # 6) gestion des comptes (lecteurs et professionnels), repliée par défaut
+    # 4) les envies de nos propres lecteurs (listes du site), suit le filtre par thème
+    st.subheader("4 · Ce que nos lecteurs inscrits aiment"
+                 + ("" if choix in (None, "Tous") else f" · {nom_theme(choix)}"))
+    palmares.afficher(livres_f, carte)
+
+    # 6) messages des lecteurs et gestion des comptes, repliés par défaut
     st.write("")
+    # titre fixe : s'il changeait avec le nombre de messages, le bloc se refermerait à chaque clic
+    with st.expander("Messages des lecteurs", icon=":material/mail:"):
+        messages.afficher()
     with st.expander("Gérer les comptes", icon=":material/manage_accounts:"):
         comptes.afficher()
