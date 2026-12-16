@@ -5,7 +5,7 @@ from html import escape
 import pandas as pd
 import streamlit as st
 
-from commun import COUVERTURE_PAR_DEFAUT, charger_livres, charger_moteur, url_couverture
+from commun import COUVERTURE_PAR_DEFAUT, charger_livres, charger_moteur, titre_affiche, url_couverture
 from connexion import bouton_deconnexion, est_connecte, formulaire_connexion, utilisateur
 from listes import A_LIRE, COEUR, basculer, livres_de
 from recommanded import fiveneighbors
@@ -62,7 +62,7 @@ def carte_liste(livre, liste):
              onerror="this.src='{COUVERTURE_PAR_DEFAUT}'"
              style="width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:12px; display:block;">
         <div style="height:2.8em; overflow:hidden; font-weight:700; font-size:1.02rem; line-height:1.4em; margin-top:10px;
-                    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">{escape(str(livre["titre"]))}</div>
+                    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">{escape(titre_affiche(livre))}</div>
         <div style="font-size:0.92rem; color:#4A5F8C; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{auteur}&nbsp;</div>
         """)
         st.button("Livres proches", key=f"proches_{liste}_{livre['work_id']}", icon=":material/auto_awesome:",

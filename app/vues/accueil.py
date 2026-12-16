@@ -6,7 +6,8 @@ import pandas as pd
 import streamlit as st
 
 from commun import (COUVERTURE_PAR_DEFAUT, charger_livres, charger_moteur,
-                    nettoyer_resume, url_couverture)
+                    nettoyer_resume, url_couverture, titre_affiche, titre_original,
+                    resume_affiche, libelles_recherche)
 from connexion import est_connecte, utilisateur
 from listes import A_LIRE, COEUR, basculer, contient
 from recommanded import fiveneighbors
@@ -41,12 +42,26 @@ def infos(livre):
     annee = livre["annee_premiere_publication_clean"]
     note = livre["moy_pondere"]
     return {
-        "titre": escape(str(livre["titre"])),
+        "titre": escape(titre_affiche(livre)),            # titre français s'il existe
+        "titre_original": escape(titre_original(livre)),  # vide si identique
         "auteur": escape(livre["auteur_1"]) if isinstance(livre["auteur_1"], str) else "",
         "annee": "" if pd.isna(annee) else str(int(annee)),
         "theme": NOMS_THEMES.get(livre["Thème"], str(livre["Thème"]).capitalize()),
         "note": "" if pd.isna(note) else f"{note:.1f}".replace(".", ","),
     }
+
+
+def ligne_original(i):
+    """« Titre original : … » en petit, seulement si le titre affiché est la version française."""
+    if not i["titre_original"]:
+        return ""
+    return (f'<div style="font-size:0.95rem; color:#4A5F8C; font-style:italic; margin-top:2px;">'
+            f'Titre original : {i["titre_original"]}</div>')
+
+
+def mention_traduction(traduit):
+    return ('<div style="font-size:0.82rem; color:#4A5F8C; margin-top:6px;">'
+            '🌐 Résumé traduit automatiquement</div>') if traduit else ""
 
 
 def titre_section(titre, sous_titre):
@@ -70,7 +85,7 @@ def changer_liste(liste, work_id, titre):
 def boutons_listes(livre, contexte, compact=True):
     """Deux boutons sous un livre : J'aime (coups de cœur) et À lire.
     Sur les petites cartes (compact), seulement les icônes ; le texte apparaît au survol."""
-    work_id, titre = livre["work_id"], str(livre["titre"])
+    work_id, titre = livre["work_id"], titre_affiche(livre)
     connecte = est_connecte("lecteur")
     identifiant = utilisateur()["identifiant"] if connecte else None
     aime = connecte and contient(identifiant, COEUR, work_id)
@@ -134,7 +149,8 @@ def titre_bandeau():
 def fiche_livre(livre):
     """Le livre choisi : couverture, pastilles, résumé."""
     i = infos(livre)
-    resume = escape(nettoyer_resume(livre["resume"]))
+    resume, traduit = resume_affiche(livre)
+    resume = escape(resume)
     pastilles = "".join(
         f'<span style="padding:6px 14px; border-radius:999px; background:#F2F6FB; font-size:0.95rem;">{p}</span>'
         for p in [i["theme"], i["annee"], f'Note des lecteurs {i["note"]} / 5' if i["note"] else ""] if p)
@@ -146,9 +162,11 @@ def fiche_livre(livre):
             html(f"""
             <div style="font-size:0.85rem; font-weight:700; letter-spacing:0.08em; color:#4A5F8C;">VOUS AVEZ AIMÉ</div>
             <div style="font-size:1.9rem; font-weight:700; color:#2B3F6B; margin-top:6px;">{i["titre"]}</div>
+            {ligne_original(i)}
             <div style="font-size:1.1rem; font-weight:600; margin-top:4px;">{i["auteur"]}</div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;">{pastilles}</div>
             <div style="font-size:1.05rem; line-height:1.6;">{resume}</div>
+            {mention_traduction(traduit)}
             """)
             _, col_boutons = st.columns([3, 1.4])
             with col_boutons:
@@ -167,9 +185,14 @@ def carte_suggestion(livre, match=None, contexte="suggestion", bouton_proches=Fa
         <div style="font-size:0.95rem; font-weight:700; margin-top:4px;">{f'{i["note"]} / 5' if i["note"] else '&nbsp;'}</div>
         """)
         with st.popover("Voir le résumé", use_container_width=True):
-            st.markdown(f"**{livre['titre']}**")
+            st.markdown(f"**{titre_affiche(livre)}**")
+            if i["titre_original"]:
+                st.caption(f"Titre original : {titre_original(livre)}")
             st.caption(" · ".join(p for p in [i["auteur"], i["annee"], i["theme"]] if p))
-            st.write(nettoyer_resume(livre["resume"]))
+            resume, traduit = resume_affiche(livre)
+            st.write(resume)
+            if traduit:
+                st.caption("🌐 Résumé traduit automatiquement")
         if bouton_proches:
             st.button("Livres proches", key=f"proches_{contexte}_{livre['work_id']}", icon=":material/auto_awesome:",
                       on_click=voir_livres_proches, args=(livre["titre"],), use_container_width=True)
@@ -194,9 +217,14 @@ def carte_rayon(livre):
         </div>
         """)
         with st.popover("Voir le résumé", use_container_width=True):
-            st.markdown(f"**{livre['titre']}**")
+            st.markdown(f"**{titre_affiche(livre)}**")
+            if i["titre_original"]:
+                st.caption(f"Titre original : {titre_original(livre)}")
             st.caption(" · ".join(p for p in [i["auteur"], i["annee"], i["theme"]] if p))
-            st.write(nettoyer_resume(livre["resume"]))
+            resume, traduit = resume_affiche(livre)
+            st.write(resume)
+            if traduit:
+                st.caption("🌐 Résumé traduit automatiquement")
         boutons_listes(livre, "rayon")
 
 
@@ -247,7 +275,7 @@ def livre_du_jour(livres):
     i = infos(livre)
     aujourdhui = date.today()
     etiquette = f"Le livre du jour · {JOURS[aujourdhui.weekday()]} {aujourdhui.day} {MOIS[aujourdhui.month - 1]}"
-    resume = nettoyer_resume(livre["resume"])
+    resume, traduit = resume_affiche(livre)
     resume = escape(resume[:320].rsplit(" ", 1)[0] + "…" if len(resume) > 320 else resume)
     pastilles = "".join(
         f'<span style="padding:6px 14px; border-radius:999px; background:#F2F6FB; font-size:0.95rem;">{p}</span>'
@@ -263,9 +291,11 @@ def livre_du_jour(livres):
             <span style="display:inline-block; padding:5px 12px; border-radius:999px; background:#EEE8FD; color:#6A4BC4;
                          font-size:0.8rem; font-weight:700; letter-spacing:0.06em; text-transform:uppercase;">{etiquette}</span>
             <div style="font-size:1.9rem; font-weight:700; color:#2B3F6B; margin-top:10px;">{i["titre"]}</div>
+            {ligne_original(i)}
             <div style="font-size:1.1rem; font-weight:600; margin-top:4px;">{i["auteur"]}</div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;">{pastilles}</div>
             <div style="font-size:1.05rem; line-height:1.6;">{resume}</div>
+            {mention_traduction(traduit)}
             """)
             col_bouton, col_listes, _ = st.columns([1.4, 1.6, 1], vertical_alignment="center")
             with col_bouton:
@@ -317,7 +347,10 @@ def choisir_theme(theme):
 # ------------------------------------------------------------------
 def afficher():
     livres = charger_livres()
-    titres = pd.Series(sorted(livres["titre"].unique()))
+    # la recherche garde le titre original comme valeur (c'est lui que le moteur utilise),
+    # mais affiche « Titre français (titre original) » : on peut taper l'un ou l'autre
+    libelles = libelles_recherche()
+    titres = pd.Series(sorted(libelles, key=lambda t: libelles[t].lower()))
 
     style_page()
 
@@ -332,6 +365,7 @@ def afficher():
             if mode == "Titre":
                 titre = st.selectbox("Un livre que vous avez aimé", titres, index=None,
                                      placeholder="Tapez un titre, par exemple Misery",
+                                     format_func=libelles.get,
                                      key="recherche", label_visibility="collapsed")
             else:
                 auteurs = sorted(pd.unique(livres[["auteur_1", "auteur_2", "auteur_3"]].stack().dropna()))
@@ -360,7 +394,7 @@ def afficher():
         base, knn, X = charger_moteur()
         recos, idx = fiveneighbors(titre, base, knn, X)
 
-        titre_section(f"Parce que vous avez aimé {escape(titre)}",
+        titre_section(f"Parce que vous avez aimé {escape(titre_affiche(livre))}",
                       "Cinq livres proches par leurs sujets, leur genre et leur époque.")
         for col, (_, reco) in zip(st.columns(5), recos.iterrows()):
             with col:
