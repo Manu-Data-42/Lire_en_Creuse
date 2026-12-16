@@ -20,8 +20,15 @@ COUVERTURE_PAR_DEFAUT = "app/static/couverture_loutre.png"
 @st.cache_data
 def charger_livres():
     """Charge le catalogue une seule fois (cache, guide 4)."""
-    return pd.read_csv(DOSSIER / "data" / "livres_app.csv",
-                       dtype={"isbn13": "string", "isbn13_fr": "string"})
+    livres = pd.read_csv(DOSSIER / "data" / "livres_app.csv",
+                         dtype={"isbn13": "string", "isbn13_fr": "string"})
+    # Titres et résumés en français (colonnes ajoutées par Manuel dans NB_reco).
+    # Tant qu'elles n'existent pas, on les crée vides : le site affiche alors les originaux.
+    for colonne in ["titre_fr", "resume_fr"]:
+        if colonne not in livres.columns:
+            livres[colonne] = pd.NA
+        livres[colonne] = livres[colonne].replace(r"^\s*$", pd.NA, regex=True)
+    return livres
 
 
 @st.cache_resource
@@ -47,3 +54,38 @@ def nettoyer_resume(texte):
     texte = re.split(r"\(?\[\s*source\s*\]", texte, flags=re.IGNORECASE)[0]
     texte = re.sub(r"https?://\S+", "", texte)
     return texte.strip() or "Pas de résumé disponible."
+
+
+# ------------------------------------------------------------------
+# Français d'abord : titre et résumé en français s'ils existent, sinon l'original
+# ------------------------------------------------------------------
+def titre_affiche(livre):
+    """Le titre français s'il existe, sinon le titre original."""
+    return str(livre["titre_fr"]) if pd.notna(livre.get("titre_fr")) else str(livre["titre"])
+
+
+def titre_original(livre):
+    """Le titre original, seulement s'il est différent du titre français affiché (sinon "")."""
+    if pd.notna(livre.get("titre_fr")) and str(livre["titre_fr"]).strip().lower() != str(livre["titre"]).strip().lower():
+        return str(livre["titre"])
+    return ""
+
+
+def resume_affiche(livre):
+    """(résumé nettoyé, traduit ?) : le résumé français s'il existe, sinon l'original."""
+    if pd.notna(livre.get("resume_fr")):
+        return nettoyer_resume(livre["resume_fr"]), True
+    return nettoyer_resume(livre["resume"]), False
+
+
+def libelle_recherche(livre):
+    """Texte proposé dans la barre de recherche : « Titre français (titre original) »."""
+    original = titre_original(livre)
+    return f"{titre_affiche(livre)} ({original})" if original else titre_affiche(livre)
+
+
+@st.cache_data
+def libelles_recherche():
+    """{titre original: libellé affiché dans la recherche}, calculé une seule fois."""
+    livres = charger_livres().drop_duplicates("titre")
+    return {livre["titre"]: libelle_recherche(livre) for _, livre in livres.iterrows()}
