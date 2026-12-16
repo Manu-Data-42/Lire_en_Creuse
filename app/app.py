@@ -27,6 +27,25 @@ img.couverture {
     background-size: 200% 100%; animation: chargement 1.3s ease-in-out infinite;
 }
 @keyframes chargement { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+/* Téléphone : les rangées de 4 ou 5 cartes de livres (avec couverture) passent à 2 cartes par ligne */
+@media (max-width: 640px) {
+    .block-container { padding-top: 3.5rem; }   /* moins de vide en haut de page */
+    .block-container h1 { font-size: 1.9rem !important; }   /* grands titres moins envahissants */
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4)):has(img.livre) {
+        flex-direction: row !important; flex-wrap: wrap !important; gap: 10px !important;
+    }
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4)):has(img.livre) > [data-testid="stColumn"] {
+        flex: 0 0 calc(50% - 5px) !important; min-width: calc(50% - 5px) !important; width: calc(50% - 5px) !important;
+    }
+    /* « Dans le même rayon » : cartes horizontales (couverture à gauche), donc une par ligne */
+    [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]:nth-child(4)):has(.carte-rayon) > [data-testid="stColumn"]:has(.carte-rayon) {
+        flex: 0 0 100% !important; min-width: 100% !important; width: 100% !important;
+    }
+    /* boutons J'aime / À lire : toujours côte à côte, même dans une petite carte */
+    [class*="st-key-listes_"] [data-testid="stHorizontalBlock"] { flex-direction: row !important; flex-wrap: nowrap !important; }
+    [class*="st-key-listes_"] [data-testid="stColumn"] { flex: 1 1 0 !important; min-width: 0 !important; width: auto !important; }
+}
 section[data-testid="stSidebar"] .stButton button { justify-content: flex-start; color: #4A5F8C; }
 
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]:has(.st-key-menu_bas) {
@@ -44,8 +63,10 @@ section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]:has(.st-key-men
 }
 .st-key-alerte_messages button p { color: #6A4BC4 !important; font-weight: 700; }
 .st-key-alerte_messages button:hover { background: #E2D8FC; }
-.st-key-taille_texte [data-testid="stButtonGroup"] { width: 100%; }
-.st-key-taille_texte button { flex: 1; font-weight: 700; }
+.st-key-taille_texte [data-testid="stButtonGroup"],
+.st-key-taille_texte [data-testid="stButtonGroup"] > div { width: 100%; display: flex; }
+.st-key-taille_texte button { flex: 1 1 0; min-width: 3rem; padding-left: 0.4rem; padding-right: 0.4rem; font-weight: 700; }
+.st-key-taille_texte button p { overflow: visible; text-overflow: clip; white-space: nowrap; }
 </style>
 """, unsafe_allow_html=True)
 

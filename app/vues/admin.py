@@ -428,6 +428,20 @@ def afficher():
 
     livres = charger_livres()
     st.markdown(CSS_PAGE, unsafe_allow_html=True)
+    # Téléphone : les chiffres clés passent à 2 par ligne, plus compacts
+    st.markdown("""
+    <style>
+    @media (max-width: 640px) {
+        [class*="st-key-kpis_"] [data-testid="stHorizontalBlock"] {
+            flex-direction: row !important; flex-wrap: wrap !important; gap: 8px !important;
+        }
+        [class*="st-key-kpis_"] [data-testid="stColumn"] {
+            flex: 0 0 calc(50% - 4px) !important; min-width: calc(50% - 4px) !important; width: calc(50% - 4px) !important;
+        }
+        [class*="st-key-kpis_"] [data-testid="stMetricValue"] { font-size: 1.5rem; }
+        [class*="st-key-kpis_"] [data-testid="stMetricLabel"] p { font-size: 0.8rem; }
+    }
+    </style>""", unsafe_allow_html=True)
 
     # 2) en-tête : titre à gauche, compte connecté à droite
     gauche, droite = st.columns([4, 1], vertical_alignment="bottom")
@@ -462,7 +476,7 @@ def afficher():
     catalogue, audience = st.columns([2, 1], gap="large")
     with catalogue:
         st.markdown('<p class="groupe-kpi">Le catalogue</p>', unsafe_allow_html=True)
-        cols = st.columns(4)
+        cols = st.container(key="kpis_catalogue").columns(4)
         with cols[0], carte("kpi_livres"):
             st.metric("Livres", nombre(len(livres_f)))
         with cols[1], carte("kpi_auteurs"):
@@ -473,7 +487,7 @@ def afficher():
             st.metric("Avec résumé", f"{part_resume:.1f} %".replace(".", ","))
     with audience:
         st.markdown('<p class="groupe-kpi">Les lecteurs (source Open Library)</p>', unsafe_allow_html=True)
-        cols = st.columns(2)
+        cols = st.container(key="kpis_lecteurs").columns(2)
         with cols[0], carte("kpi_lecteurs"):
             st.metric("Lectures cumulées", f"{nb_lecteurs / 1_000_000:.1f} M".replace(".", ","),
                       help=f"{nombre(nb_lecteurs)} lecteurs, un lecteur est compté pour chaque livre")

@@ -32,7 +32,7 @@ def image_couverture(livre, badge=None):
                     f' border-radius:999px; background:#FFFFFF; color:#2B3F6B; font-size:13px;'
                     f' font-weight:700;">{badge}</span>')
     return (f'<div style="position:relative;">{pastille}'
-            f'<img class="couverture" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"])}" alt=""'
+            f'<img class="couverture livre" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"])}" alt=""'
             f' onerror="this.src=\'{COUVERTURE_PAR_DEFAUT}\'"'
             f' style="width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:12px; display:block;"></div>')
 
@@ -90,7 +90,9 @@ def boutons_listes(livre, contexte, compact=True):
     identifiant = utilisateur()["identifiant"] if connecte else None
     aime = connecte and contient(identifiant, COEUR, work_id)
     a_lire = connecte and contient(identifiant, A_LIRE, work_id)
-    col_coeur, col_lire = st.columns(2, gap="small")
+    # (le conteneur nommé « listes_… » permet au CSS de garder les 2 boutons côte à côte sur téléphone)
+    with st.container(key=f"listes_{contexte}_{work_id}"):
+        col_coeur, col_lire = st.columns(2, gap="small")
     col_coeur.button("" if compact else "J'aime", key=f"coeur_{contexte}_{work_id}",
                      icon=":material/favorite:" if aime else ":material/favorite_border:",
                      help="Retirer de mes coups de cœur" if aime else "Ajouter à mes coups de cœur",
@@ -130,6 +132,26 @@ def style_page():
     }
     .st-key-themes button[data-testid="stBaseButton-primary"] { background: #FFFFFF; }
     .st-key-themes button[data-testid="stBaseButton-primary"] p { color: #2B3F6B; font-weight: 700; }
+
+    /* ---- Téléphone (écran étroit) : bandeau plus compact, thèmes en petites étiquettes côte à côte ---- */
+    @media (max-width: 640px) {
+        .st-key-hero { padding: 20px 16px; gap: 10px; border-radius: 20px; }
+        .st-key-hero .sous-titre-bandeau { font-size: 1rem !important; margin-top: 6px !important; }
+        .st-key-recherche div[data-baseweb="select"] > div,
+        .st-key-recherche_auteur div[data-baseweb="select"] > div { min-height: 50px; font-size: 1rem; }
+        .st-key-surprise button { min-height: 46px; }
+        .st-key-themes [data-testid="stHorizontalBlock"] {
+            flex-direction: row !important; flex-wrap: wrap !important; gap: 8px !important;
+        }
+        .st-key-themes [data-testid="stColumn"] {
+            flex: 0 0 auto !important; width: auto !important; min-width: 0 !important;
+        }
+        .st-key-themes [data-testid="stColumn"]:first-child { flex: 1 1 100% !important; }
+        .st-key-themes button { min-height: 38px; padding: 0 14px; }
+        .st-key-mode_recherche { margin-top: 8px; }
+        /* grande fiche et livre du jour : couverture centrée, pas en pleine largeur */
+        .cadre-fiche { max-width: 160px; margin: 0 auto; }
+    }
     </style>
     """)
 
@@ -139,7 +161,7 @@ def titre_bandeau():
     <div style="color:#FFFFFF; font-size: clamp(1.8rem, 3.6vw, 2.8rem); font-weight:700; line-height:1.15;">
         Votre prochaine lecture vous attend
     </div>
-    <div style="color:#FFFFFF; font-size:1.2rem; margin-top:12px; max-width:640px;">
+    <div class="sous-titre-bandeau" style="color:#FFFFFF; font-size:1.2rem; margin-top:12px; max-width:640px;">
         Dites-nous un livre que vous avez aimé : nous vous en conseillons cinq autres,
         disponibles en français dans le réseau.
     </div>
@@ -157,7 +179,7 @@ def fiche_livre(livre):
     with st.container(border=True):
         col_image, col_texte = st.columns([1, 4], gap="large")
         with col_image:
-            html(image_couverture(livre))
+            html(f'<div class="cadre-fiche">{image_couverture(livre)}</div>')
         with col_texte:
             html(f"""
             <div style="font-size:0.85rem; font-weight:700; letter-spacing:0.08em; color:#4A5F8C;">VOUS AVEZ AIMÉ</div>
@@ -205,13 +227,14 @@ def carte_rayon(livre):
     details = " · ".join(p for p in [i["auteur"], i["annee"]] if p)
     with st.container(border=True):
         html(f"""
-        <div style="display:flex; gap:14px; align-items:center;">
-            <img class="couverture" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"], "S")}" alt=""
+        <div class="carte-rayon" style="display:flex; gap:14px; align-items:center;">
+            <img class="couverture livre" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"], "S")}" alt=""
                  onerror="this.src='{COUVERTURE_PAR_DEFAUT}'"
                  style="width:64px; aspect-ratio:2/3; object-fit:cover; border-radius:8px; flex:0 0 auto;">
             <div style="min-width:0;">
-                <div style="font-weight:700; font-size:1rem; line-height:1.3;">{i["titre"]}</div>
-                <div style="font-size:0.9rem; color:#4A5F8C;">{details}</div>
+                <div style="font-weight:700; font-size:1rem; line-height:1.3; height:2.6em; overflow:hidden;
+                            display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">{i["titre"]}</div>
+                <div style="font-size:0.9rem; color:#4A5F8C; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{details}</div>
                 <div style="font-size:0.9rem; font-weight:700; margin-top:2px;">{f'{i["note"]} / 5' if i["note"] else ''}</div>
             </div>
         </div>
@@ -285,7 +308,7 @@ def livre_du_jour(livres):
     with st.container(border=True):
         col_image, col_texte = st.columns([1, 4], gap="large")
         with col_image:
-            html(image_couverture(livre))
+            html(f'<div class="cadre-fiche">{image_couverture(livre)}</div>')
         with col_texte:
             html(f"""
             <span style="display:inline-block; padding:5px 12px; border-radius:999px; background:#EEE8FD; color:#6A4BC4;

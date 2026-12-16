@@ -58,7 +58,7 @@ def carte_liste(livre, liste):
     auteur = escape(livre["auteur_1"]) if isinstance(livre["auteur_1"], str) else ""
     with st.container(border=True):
         html(f"""
-        <img class="couverture" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"])}" alt=""
+        <img class="couverture livre" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"])}" alt=""
              onerror="this.src='{COUVERTURE_PAR_DEFAUT}'"
              style="width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:12px; display:block;">
         <div style="height:2.8em; overflow:hidden; font-weight:700; font-size:1.02rem; line-height:1.4em; margin-top:10px;

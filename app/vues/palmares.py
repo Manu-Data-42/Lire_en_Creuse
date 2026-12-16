@@ -31,7 +31,7 @@ def liste_classee(top, icone, couleur, mot):
         lignes += f"""
 <div style="display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid #DCE4F2;">
   <span style="flex:0 0 28px; font-weight:700; font-size:1.1rem; color:{couleur}; text-align:center;">{rang}</span>
-  <img class="couverture" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre['cover_id'], 'S')}" onerror="this.src='{COUVERTURE_PAR_DEFAUT}'" alt=""
+  <img class="couverture livre" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre['cover_id'], 'S')}" onerror="this.src='{COUVERTURE_PAR_DEFAUT}'" alt=""
        style="width:34px; aspect-ratio:2/3; object-fit:cover; border-radius:5px; flex:0 0 auto;">
   <div style="min-width:0; flex:1;">
     <div style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{escape(titre_affiche(livre))}</div>
