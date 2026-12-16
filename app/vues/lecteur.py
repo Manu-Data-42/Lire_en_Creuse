@@ -123,7 +123,8 @@ def afficher():
         formulaire_connexion(
             "lecteur", "Mon espace lecteur",
             "Connectez-vous pour garder vos coups de cœur et votre liste à lire.",
-            "Pas encore de compte ? Demandez-le à l'accueil de votre médiathèque.",
+            "Pas encore de compte ? Créez-le en un instant dans l'onglet « Créer mon compte ».",
+            inscription=True,
         )
         return
 

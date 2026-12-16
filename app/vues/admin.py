@@ -10,6 +10,7 @@ from matplotlib.colors import LinearSegmentedColormap, PowerNorm
 
 from commun import charger_livres, PALETTE
 from connexion import est_connecte, formulaire_connexion, bouton_deconnexion, utilisateur
+from vues import comptes
 
 BLEU_TEXTE = "#2B3F6B"
 FOND_CARTE = "#EAF0FA"  # teinte très légère des cartes
@@ -569,3 +570,8 @@ def afficher():
         with d:
             bloc_graphique("top50", titre_top50, "Les auteurs les mieux notés",
                            graphique_auteurs_top50, livres_f, SUIT_FILTRE, aide_top50, choix)
+
+    # 6) gestion des comptes (lecteurs et professionnels), repliée par défaut
+    st.write("")
+    with st.expander("Gérer les comptes", icon=":material/manage_accounts:"):
+        comptes.afficher()
