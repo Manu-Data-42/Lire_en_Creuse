@@ -69,13 +69,7 @@ def trainfiveneighbors(
             ("num", num_pipeline, num),
             ("auteur", auteur_pipeline, ["auteur_1"]),
             ("theme", theme_pipeline, ["Thème"]),
-            (
-                "sujets",
-                TfidfVectorizer(
-                    analyzer=lambda x: x, min_df=0.01, max_df=0.85
-                ),
-                "sujet_liste",
-            ),  # min_df exclut les mots present dans les 1% des sujets mas_df exclut les mots presents dans plus de 85% des sujets
+            ("sujets", TfidfVectorizer(analyzer=lambda x: x,min_df=0.01,max_df=0.85), "sujet_liste") #min_df exclut les mots present dans les 1% des sujets mas_df exclut les mots presents dans plus de 85% des sujets
         ],
         transformer_weights={
             "num": numwheigts,
