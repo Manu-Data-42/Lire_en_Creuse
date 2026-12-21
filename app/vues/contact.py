@@ -17,8 +17,49 @@ CSS = """
 <style>
 /* bandeau d'en-tête en dégradé, comme l'accueil */
 .bandeau-contact {
+    position: relative; overflow: hidden;
     border-radius: 28px; padding: 2.2rem 2.6rem; margin-bottom: 1.2rem; color: #FFFFFF;
-    background: linear-gradient(135deg, #2A8F87 0%, #3E5A94 55%, #7A5BD6 100%);
+    background: linear-gradient(135deg, #1F8A80 0%, #344F8C 50%, #6E4CD3 100%);
+    display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.5rem; align-items: center;
+}
+.bandeau-contact::before {   /* grands cercles en motif */
+    content: ""; position: absolute; right: -90px; top: -90px; width: 320px; height: 320px; border-radius: 50%;
+    background: rgba(255,255,255,.07);
+}
+.bandeau-contact::after {
+    content: ""; position: absolute; left: 42%; bottom: -120px; width: 220px; height: 220px; border-radius: 50%;
+    background: rgba(255,255,255,.05);
+}
+.bandeau-contact > div { position: relative; z-index: 1; }
+.bandeau-contact .or { color: #FFD08A; }
+.bandeau-contact .pastilles { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.1rem; }
+.bandeau-contact .pastilles span {
+    padding: .45rem .9rem; border-radius: 999px; background: #FFFFFF; color: #344F8C; font-weight: 800; font-size: .95rem;
+}
+/* illustration : une enveloppe et deux bulles de discussion, dessinées en CSS */
+.deco-contact { position: relative; height: 200px; max-width: 320px; margin: 0 auto; width: 100%; }
+.deco-contact .lettre {
+    position: absolute; left: 50px; top: 60px; width: 190px; height: 125px; border-radius: 14px;
+    background: #FFFFFF; transform: rotate(-6deg); box-shadow: 0 18px 30px rgba(10,20,50,.35); overflow: hidden;
+}
+.deco-contact .lettre::before {   /* rabat de l'enveloppe */
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 70px;
+    background: linear-gradient(160deg, #FFE4EC, #FFC9B8); clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.deco-contact .lettre::after {   /* timbre */
+    content: "♥"; position: absolute; right: 12px; bottom: 12px; width: 30px; height: 30px; border-radius: 6px;
+    background: #FF7A5C; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.deco-contact .bulle {
+    position: absolute; padding: .5rem .9rem; border-radius: 16px; font-weight: 800; font-size: .9rem;
+    box-shadow: 0 10px 20px rgba(10,20,50,.25); white-space: nowrap;
+}
+.deco-contact .b1 { right: 0; top: 0; background: #F5C55B; color: #5E3E00; border-bottom-right-radius: 4px; }
+.deco-contact .b2 { left: 0; top: 14px; background: #8FE0D3; color: #12524C; border-bottom-left-radius: 4px; }
+@media (max-width: 640px) {
+    .bandeau-contact { grid-template-columns: 1fr; padding: 1.4rem 1.2rem; border-radius: 20px; }
+    .bandeau-contact h1 { font-size: 1.7rem; }
+    .deco-contact { display: none; }
 }
 .bandeau-contact .surtitre { font-size: .85rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .bandeau-contact h1 { margin: .4rem 0; padding: 0; font-size: 2.3rem; color: #FFFFFF; }
@@ -147,9 +188,17 @@ def afficher():
     html(CSS)
     html("""
     <div class="bandeau-contact">
+      <div>
         <span class="surtitre">Nous contacter</span>
-        <h1>Une question, une idée de lecture ?</h1>
+        <h1>Une question, <span class="or">une idée de lecture ?</span></h1>
         <p>Écrivez-nous : une bibliothécaire du réseau vous répond.</p>
+        <div class="pastilles"><span>📞 05 36 49 23 00</span><span>📍 5 médiathèques en Creuse</span></div>
+      </div>
+      <div class="deco-contact">
+        <span class="bulle b2">Bonjour !</span>
+        <span class="bulle b1">Un conseil lecture ?</span>
+        <div class="lettre"></div>
+      </div>
     </div>""")
 
     gauche, droite = st.columns([2, 1], gap="large")

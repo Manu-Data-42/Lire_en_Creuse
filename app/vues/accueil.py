@@ -21,6 +21,7 @@ NOMS_THEMES = {"roman": "Romans", "policier": "Policiers", "histoire": "Histoire
 COULEURS_THEMES = {"roman": "#7A5BD6", "policier": "#3E5A94", "histoire": "#2A8F87",
                    "biographie": "#FF7A5C", "pratique": "#D69A1F"}
 CORAIL, OR = "#FF7A5C", "#F5B83D"
+ICONES_THEMES = {"roman": "📖", "policier": "🔍", "histoire": "🏛️", "biographie": "👤", "pratique": "🌿"}
 
 
 # ------------------------------------------------------------------
@@ -41,6 +42,50 @@ def image_couverture(livre, badge=None):
             f'<img class="couverture livre" loading="lazy" onload="this.classList.remove(this.classList[0])" src="{url_couverture(livre["cover_id"])}" alt=""'
             f' onerror="this.src=\'{COUVERTURE_PAR_DEFAUT}\'"'
             f' style="width:100%; aspect-ratio:2/3; object-fit:cover; border-radius:12px; display:block;"></div>')
+
+
+def accroche(texte, longueur=260):
+    """Les premières lignes du résumé (le texte complet est au dos du livre)."""
+    if len(texte) <= longueur:
+        return texte
+    return texte[:longueur].rsplit(" ", 1)[0] + "…"
+
+
+def couverture_retournable(livre):
+    """Couverture qu'on peut retourner : au dos, une 4e de couverture fabriquée avec nos données
+    (résumé, année, pages, note pondérée, ISBN de l'édition française)."""
+    i = infos(livre)
+    resume, traduit = resume_affiche(livre)
+    details = " · ".join(p for p in [
+        i["theme"][:-1] if i["theme"].endswith("s") else i["theme"],
+        f"1<sup>re</sup> publication {i['annee']}" if i["annee"] else "",
+        f"{int(livre['nb_pages_median'])} pages" if pd.notna(livre.get("nb_pages_median")) else "",
+    ] if p)
+    note = ""
+    if i["note"]:
+        nb = livre.get("nb_notes")
+        note = f'<span style="color:{OR}">★</span> {i["note"]} / 5'
+        if pd.notna(nb):
+            note += f" · {int(nb):,} notes".replace(",", " ")
+    isbn = livre.get("isbn13_fr")
+    isbn = f"ISBN {escape(str(isbn))}" if pd.notna(isbn) else ""
+    mention = "<br><i>Résumé traduit automatiquement</i>" if traduit else ""
+    return f"""
+    <div class="livre-flip">
+      <div class="flip-inner">
+        <div class="flip-recto">{image_couverture(livre)}</div>
+        <div class="flip-verso">
+          <div class="verso-auteur">{i["auteur"]}</div>
+          <div class="verso-titre">{i["titre"]}</div>
+          <div class="verso-trait"></div>
+          <div class="verso-resume">« {escape(resume)} »</div>
+          <div class="verso-infos">{details}<br>{note}{mention}</div>
+          <div class="verso-bas"><div class="verso-codebarre"></div><span>{isbn}</span>
+            <span class="verso-reseau">Réseau Lire en Creuse</span></div>
+        </div>
+      </div>
+      <details class="flip-bouton"><summary><span class="t1">↻ Retourner le livre</span><span class="t2">↻ Revoir la couverture</span></summary></details>
+    </div>"""
 
 
 def infos(livre):
@@ -125,6 +170,68 @@ def style_page():
     .st-key-hero p { color: #FFFFFF; }
     .consigne-recherche { color: #FFFFFF; font-size: 1rem; }
 
+    /* ---- Bandeau « vitrine de librairie » : texte à gauche, pile de livres à droite ---- */
+    .badge-bandeau {
+        display: inline-block; padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,0.16);
+        color: #FFFFFF; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.05em;
+    }
+    .pile-livres { position: relative; height: 280px; max-width: 340px; margin: 0 auto; }
+    .livre-deco {
+        position: absolute; border-radius: 6px 12px 12px 6px; box-shadow: 0 18px 30px rgba(10,20,50,0.35);
+        display: flex; flex-direction: column; justify-content: flex-end; padding: 14px; box-sizing: border-box;
+        color: #FFFFFF; font-weight: 700; font-size: 0.85rem;
+    }
+    .livre-deco::before {
+        content: ""; position: absolute; left: 8px; top: 0; bottom: 0; width: 3px; background: rgba(255,255,255,0.35);
+    }
+    .livre-deco::after { content: ""; display: block; height: 3px; width: 40px; background: rgba(255,255,255,0.6); margin-top: 6px; }
+
+    /* la barre de recherche : un seul bloc blanc avec Titre/Auteur, le champ et le bouton */
+    .st-key-barre {
+        background: #FFFFFF; border-radius: 20px; padding: 8px 8px 8px 10px;
+        box-shadow: 0 14px 30px rgba(10,20,60,0.25);
+    }
+    .st-key-mode_recherche button { border: none; background: #EEF1F8; min-height: 44px; }
+    .st-key-mode_recherche button p { color: #6B7A9C; font-weight: 800; }
+    .st-key-mode_recherche button[data-testid="stBaseButton-segmented_controlActive"] {
+        background: #344F8C;
+    }
+    .st-key-mode_recherche button[data-testid="stBaseButton-segmented_controlActive"] p { color: #FFFFFF; }
+
+    /* ---- 4e de couverture : la couverture se retourne (clic sur « Retourner le livre ») ---- */
+    .livre-flip { perspective: 1400px; }
+    .flip-inner { position: relative; aspect-ratio: 2 / 3; transition: transform 0.8s ease; transform-style: preserve-3d; }
+    .livre-flip:has(details[open]) .flip-inner { transform: rotateY(180deg); }
+    .flip-recto, .flip-verso {
+        position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+        border-radius: 12px; overflow: hidden;
+    }
+    .flip-recto img { height: 100%; }
+    .flip-verso {
+        transform: rotateY(180deg); box-sizing: border-box; padding: 18px 16px 12px;
+        background: #FBF6EC; color: #2E2A24; font-family: Georgia, "Times New Roman", serif;
+        display: flex; flex-direction: column; gap: 6px;
+        box-shadow: inset -8px 0 14px rgba(0,0,0,0.08), 0 10px 24px rgba(36,54,95,0.18);
+    }
+    .verso-auteur { font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: #8A7A5C; }
+    .verso-titre { font-size: 1.15rem; font-weight: 700; line-height: 1.2; }
+    .verso-trait { width: 36px; height: 2px; background: #C9A85C; margin: 2px 0; }
+    .verso-resume { flex: 1; overflow-y: auto; font-size: 0.85rem; line-height: 1.5; font-style: italic; padding-right: 4px; }
+    .verso-infos { font-family: inherit; font-size: 0.75rem; color: #5E5440; line-height: 1.5; }
+    .verso-bas { display: flex; align-items: flex-end; gap: 8px; font-size: 0.65rem; color: #5E5440; flex-wrap: wrap; }
+    .verso-codebarre { width: 70px; height: 24px;
+        background: repeating-linear-gradient(90deg, #2E2A24 0 2px, transparent 2px 4px, #2E2A24 4px 5px, transparent 5px 7px); }
+    .verso-reseau { margin-left: auto; font-weight: 700; color: #3E5A94; }
+    .flip-bouton { margin-top: 10px; text-align: center; }
+    .flip-bouton summary {
+        list-style: none; cursor: pointer; display: inline-block; padding: 8px 16px; border-radius: 12px;
+        background: #3E5A94; color: #FFFFFF; font-weight: 700; font-size: 0.95rem;
+    }
+    .flip-bouton summary::-webkit-details-marker { display: none; }
+    .flip-bouton[open] summary { background: #FFFFFF; color: #3E5A94; border: 2px solid #3E5A94; }
+    .flip-bouton .t2, .flip-bouton[open] .t1 { display: none; }
+    .flip-bouton[open] .t2 { display: inline; }
+
     /* champ de recherche blanc et bouton « Rechercher » corail */
     .st-key-hero [data-testid="stForm"] { border: none; padding: 0; }
     .st-key-hero [data-testid="stTextInput"] input {
@@ -180,22 +287,40 @@ def style_page():
         }
         .st-key-themes [data-testid="stColumn"]:first-child { flex: 1 1 100% !important; }
         .st-key-themes button { min-height: 38px; padding: 0 14px; }
-        .st-key-mode_recherche { margin-top: 8px; }
+        .pile-livres { display: none; }
+        .st-key-hero [data-testid="stColumn"]:has(.pile-livres) { display: none; }
+        .titre-bandeau { font-size: 1.9rem !important; }
         /* grande fiche et livre du jour : couverture centrée, pas en pleine largeur */
-        .cadre-fiche { max-width: 160px; margin: 0 auto; }
+        .cadre-fiche { max-width: 280px; margin: 0 auto; }
     }
     </style>
     """)
 
 
-def titre_bandeau():
-    html("""
-    <div style="color:#FFFFFF; font-size: clamp(1.8rem, 3.6vw, 2.8rem); font-weight:700; line-height:1.15;">
-        Votre prochaine lecture vous attend
+def titre_bandeau(nb_livres):
+    nb = f"{nb_livres:,}".replace(",", "\u00a0")
+    html(f"""
+    <span class="badge-bandeau">✨ {nb} LIVRES DANS LE RÉSEAU</span>
+    <div class="titre-bandeau" style="color:#FFFFFF; font-size: clamp(2rem, 3.6vw, 2.9rem); font-weight:700;
+         line-height:1.1; margin-top:14px;">
+        Votre prochaine lecture<br><span style="color:#FFD08A;">vous attend.</span>
     </div>
-    <div class="sous-titre-bandeau" style="color:#FFFFFF; font-size:1.2rem; margin-top:12px; max-width:640px;">
-        Dites-nous un livre que vous avez aimé : nous vous en conseillons cinq autres,
-        disponibles en français dans le réseau.
+    <div class="sous-titre-bandeau" style="color:rgba(255,255,255,0.92); font-size:1.15rem; margin-top:10px;">
+        Un livre aimé = cinq autres à découvrir.
+    </div>
+    """)
+
+
+def pile_de_livres():
+    """Décor du bandeau : trois livres dessinés (pas de vraies couvertures)."""
+    html("""
+    <div class="pile-livres">
+      <div class="livre-deco" style="left:0; top:70px; width:120px; height:180px; transform:rotate(-14deg);
+           background:linear-gradient(160deg,#FF9A7A,#FF6F61);">Roman</div>
+      <div class="livre-deco" style="left:190px; top:50px; width:120px; height:180px; transform:rotate(8deg);
+           background:linear-gradient(160deg,#F5C55B,#D69A1F);">Policier</div>
+      <div class="livre-deco" style="left:90px; top:20px; width:140px; height:210px; transform:rotate(-3deg); z-index:2;
+           background:linear-gradient(160deg,#8FE0D3,#2A8F87);">Coup de cœur</div>
     </div>
     """)
 
@@ -204,14 +329,14 @@ def fiche_livre(livre):
     """Le livre choisi : couverture, pastilles, résumé."""
     i = infos(livre)
     resume, traduit = resume_affiche(livre)
-    resume = escape(resume)
+    resume = escape(accroche(resume))
     pastilles = "".join(
         f'<span style="padding:6px 14px; border-radius:999px; background:#F2F6FB; font-size:0.95rem;">{p}</span>'
         for p in [i["theme"], i["annee"], f'<span style="color:{OR}">★</span> {i["note"]} / 5' if i["note"] else ""] if p)
     with st.container(border=True):
-        col_image, col_texte = st.columns([1, 4], gap="large")
+        col_image, col_texte = st.columns([1.5, 3], gap="large")
         with col_image:
-            html(f'<div class="cadre-fiche">{image_couverture(livre)}</div>')
+            html(f'<div class="cadre-fiche">{couverture_retournable(livre)}</div>')
         with col_texte:
             html(f"""
             <div style="font-size:0.85rem; font-weight:700; letter-spacing:0.08em; color:#4A5F8C;">VOUS AVEZ AIMÉ</div>
@@ -220,9 +345,9 @@ def fiche_livre(livre):
             <div style="font-size:1.1rem; font-weight:600; margin-top:4px;">{i["auteur"]}</div>
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;">{pastilles}</div>
             <div style="font-size:1.05rem; line-height:1.6;">{resume}</div>
-            {mention_traduction(traduit)}
+            <div style="font-size:0.9rem; color:#4A5F8C; margin-top:8px;">📖 Retournez le livre pour lire le résumé complet.</div>
             """)
-            _, col_boutons = st.columns([3, 1.4])
+            _, col_boutons = st.columns([1, 1.6])
             with col_boutons:
                 boutons_listes(livre, "fiche", compact=False)
 
@@ -340,9 +465,9 @@ def livre_du_jour(livres):
 
     st.write("")
     with st.container(border=True):
-        col_image, col_texte = st.columns([1, 4], gap="large")
+        col_image, col_texte = st.columns([1.5, 3], gap="large")
         with col_image:
-            html(f'<div class="cadre-fiche">{image_couverture(livre)}</div>')
+            html(f'<div class="cadre-fiche">{couverture_retournable(livre)}</div>')
         with col_texte:
             html(f"""
             <span style="display:inline-block; padding:5px 12px; border-radius:999px; background:#EEE8FD; color:#6A4BC4;
@@ -353,6 +478,7 @@ def livre_du_jour(livres):
             <div style="display:flex; flex-wrap:wrap; gap:8px; margin:12px 0;">{pastilles}</div>
             <div style="font-size:1.05rem; line-height:1.6;">{resume}</div>
             {mention_traduction(traduit)}
+            <div style="font-size:0.9rem; color:#4A5F8C; margin-top:8px;">📖 Retournez le livre pour lire le résumé complet.</div>
             """)
             col_bouton, col_listes, _ = st.columns([1.4, 1.6, 1], vertical_alignment="center")
             with col_bouton:
@@ -429,6 +555,8 @@ def choisir_suggestion(valeur):
 
 
 def changer_mode():
+    if not st.session_state.get("mode_recherche"):
+        st.session_state["mode_recherche"] = "Titre"
     for cle in ["recherche", "recherche_auteur"]:
         st.session_state[cle] = None
     st.session_state["suggestions"] = []
@@ -466,38 +594,47 @@ def afficher():
 
     style_page()
 
+    st.session_state.setdefault("mode_recherche", "Titre")
+
     with st.container(key="hero"):
-        titre_bandeau()
+        col_texte, col_pile = st.columns([1.6, 1], vertical_alignment="center", gap="large")
+        with col_pile:
+            pile_de_livres()
+        with col_texte:
+            titre_bandeau(len(livres))
 
-        # 1. Recherche par titre ou par auteur : on tape, puis « Rechercher » (ou Entrée)
-        mode = st.radio("Chercher par", ["Titre", "Auteur"], horizontal=True, key="mode_recherche",
-                        on_change=changer_mode)
-        html('<div class="consigne-recherche">① Tapez un titre ou un auteur &nbsp;&nbsp;② Cliquez sur <b>Rechercher</b></div>')
-        with st.form("form_recherche", border=False):
-            col_saisie, col_bouton = st.columns([4, 1], vertical_alignment="center")
-            col_saisie.text_input("Recherche", key="saisie", label_visibility="collapsed",
-                                  placeholder=("Un titre, par exemple Le Petit Prince" if mode == "Titre"
-                                               else "Un auteur, par exemple Agatha Christie"))
-            col_bouton.form_submit_button("Rechercher", icon=":material/search:", type="primary",
-                                          use_container_width=True, on_click=lancer_recherche, args=(livres,))
+            # 1. Recherche par titre ou par auteur : on tape, puis « Rechercher » (ou Entrée)
+            with st.container(key="barre"):
+                col_mode, col_form = st.columns([1.5, 5], vertical_alignment="center", gap="small")
+                mode = col_mode.segmented_control("Chercher par", ["Titre", "Auteur"], key="mode_recherche",
+                                                  label_visibility="collapsed", on_change=changer_mode) or "Titre"
+                with col_form:
+                    with st.form("form_recherche", border=False):
+                        col_saisie, col_bouton = st.columns([3, 1.3], vertical_alignment="center", gap="small")
+                        col_saisie.text_input("Recherche", key="saisie", label_visibility="collapsed",
+                                              placeholder=("Misery, Le Petit Prince…" if mode == "Titre"
+                                                           else "Agatha Christie, Stephen King…"))
+                        col_bouton.form_submit_button("Rechercher", icon=":material/search:", type="primary",
+                                                      use_container_width=True, on_click=lancer_recherche,
+                                                      args=(livres,))
 
-        # plusieurs résultats possibles : « Vouliez-vous dire… »
-        suggestions = st.session_state.get("suggestions", [])
-        if suggestions:
-            html('<div class="consigne-recherche"><b>Vouliez-vous dire :</b></div>')
-            with st.container(key="suggestions"):
-                for n, valeur in enumerate(suggestions):
-                    texte = libelles.get(valeur, valeur) if mode == "Titre" else valeur
-                    st.button(texte, key=f"suggestion_{n}", on_click=choisir_suggestion, args=(valeur,))
-        elif st.session_state.get("aucun_resultat"):
-            html('<div class="consigne-recherche">😕 Aucun résultat. Vérifiez l’orthographe, '
-                 'ou essayez quelques mots du titre.</div>')
+            # plusieurs résultats possibles : « Vouliez-vous dire… »
+            suggestions = st.session_state.get("suggestions", [])
+            if suggestions:
+                html('<div class="consigne-recherche"><b>Vouliez-vous dire :</b></div>')
+                with st.container(key="suggestions"):
+                    for n, valeur in enumerate(suggestions):
+                        texte = libelles.get(valeur, valeur) if mode == "Titre" else valeur
+                        st.button(texte, key=f"suggestion_{n}", on_click=choisir_suggestion, args=(valeur,))
+            elif st.session_state.get("aucun_resultat"):
+                html('<div class="consigne-recherche">😕 Aucun résultat. Vérifiez l’orthographe, '
+                     'ou essayez quelques mots du titre.</div>')
 
-        st.button("✨ Pas d'idée ? Laissez-vous surprendre", key="surprise", type="tertiary",
-                  on_click=livre_au_hasard, args=(titres,))
+            st.button("✨ Pas d'idée ? Laissez-vous surprendre", key="surprise", type="tertiary",
+                      on_click=livre_au_hasard, args=(titres,))
 
-        titre = st.session_state.get("recherche") if mode == "Titre" else None
-        auteur = st.session_state.get("recherche_auteur") if mode == "Auteur" else None
+            titre = st.session_state.get("recherche") if mode == "Titre" else None
+            auteur = st.session_state.get("recherche_auteur") if mode == "Auteur" else None
 
         # 2. Les thèmes en étiquettes
         theme = st.session_state.get("theme")
@@ -506,7 +643,7 @@ def afficher():
             cols = st.columns([1.3] + [1] * len(themes), vertical_alignment="center")
             cols[0].markdown("**Ou parcourez :**")
             for col, t in zip(cols[1:], themes):
-                col.button(NOMS_THEMES[t], key=f"bouton_{t}", on_click=choisir_theme, args=(t,),
+                col.button(f"{ICONES_THEMES[t]} {NOMS_THEMES[t]}", key=f"bouton_{t}", on_click=choisir_theme, args=(t,),
                            type="primary" if t == theme else "secondary", use_container_width=True)
 
     # 3. Un livre choisi : sa fiche, 5 suggestions, le même rayon

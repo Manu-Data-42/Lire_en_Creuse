@@ -74,7 +74,9 @@ def titre_original(livre):
 def resume_affiche(livre):
     """(résumé nettoyé, traduit ?) : le résumé français s'il existe, sinon l'original."""
     if pd.notna(livre.get("resume_fr")):
-        return nettoyer_resume(livre["resume_fr"]), True
+        # « traduit » seulement si le texte a vraiment changé (un résumé déjà en français reste tel quel)
+        traduit = str(livre["resume_fr"]).strip() != str(livre.get("resume", "")).strip()
+        return nettoyer_resume(livre["resume_fr"]), traduit
     return nettoyer_resume(livre["resume"]), False
 
 
