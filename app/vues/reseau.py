@@ -97,6 +97,11 @@ CSS = """
 .st-key-appel button { background: #FFFFFF; color: #2B3F6B; border: none; font-weight: 700; min-height: 52px; }
 .st-key-appel button p { color: #2B3F6B !important; font-weight: 700; }
 .st-key-appel button:hover { background: #EEF3FB; }
+.st-key-retour_coulisses { background: #F1ECFF; border-radius: 16px; padding: 10px 12px; margin-top: 1.5rem; }
+.st-key-retour_coulisses button { border-radius: 12px; min-height: 46px; border: 2px solid #6E4CD3; background: #FFFFFF; }
+.st-key-retour_coulisses button p { color: #6E4CD3 !important; font-weight: 800; }
+.st-key-retour_coulisses button[data-testid="stBaseButton-primary"] { background: #FF7A5C; border-color: #FF7A5C; }
+.st-key-retour_coulisses button[data-testid="stBaseButton-primary"] p { color: #FFFFFF !important; }
 </style>
 """
 
@@ -267,6 +272,13 @@ def appel_a_l_action():
                       use_container_width=True, key="vers_accueil")
 
 
+def retour_coulisses(partie):
+    """Retour vers la page « Les coulisses du projet », sur la partie choisie (démo en live)."""
+    st.session_state["page_bas"] = "Les coulisses du projet"
+    st.session_state["partie_coulisses"] = partie
+    st.session_state.pop("depuis_coulisses", None)
+
+
 def afficher():
     html(CSS)
     bandeau(len(charger_livres()))
@@ -275,3 +287,11 @@ def afficher():
     citation()
     nos_mediatheques()
     appel_a_l_action()
+    # Arrivée depuis les Coulisses : en bas de page, deux boutons pour y revenir (démo en live)
+    if st.session_state.get("depuis_coulisses"):
+        with st.container(key="retour_coulisses"):
+            col_retour, _, col_suite = st.columns([1, 0.6, 1])
+            col_retour.button("← Revenir aux coulisses (② Le client)", key="retour_c2", on_click=retour_coulisses,
+                              args=(1,), use_container_width=True)
+            col_suite.button("Continuer : ③ Notre route →", key="retour_c3", type="primary",
+                             on_click=retour_coulisses, args=(2,), use_container_width=True)
