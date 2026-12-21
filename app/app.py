@@ -5,8 +5,8 @@ from pathlib import Path
 import streamlit as st
 from streamlit_option_menu import option_menu
 
-from connexion import est_connecte
-from vues import accueil, reseau, lecteur, contact, admin, confidentialite, messages
+from connexion import est_connecte, utilisateur, ROLES
+from vues import accueil, reseau, lecteur, contact, admin, confidentialite, messages, coulisses
 
 ASSETS = Path(__file__).parent / "assets"
 
@@ -75,6 +75,10 @@ section[data-testid="stSidebar"] [data-testid="stVerticalBlock"]:has(.st-key-men
 }
 .st-key-alerte_messages button p { color: #6A4BC4 !important; font-weight: 700; }
 .st-key-alerte_messages button:hover { background: #E2D8FC; }
+.st-key-connecte { background: #E3F5F2; border-radius: 14px; padding: 12px 14px 4px; gap: .2rem; margin-top: .4rem; }
+.badge-connecte { color: #1F6F69; line-height: 1.5; }
+.badge-connecte span { font-size: .85rem; }
+.st-key-connecte button p { color: #1F6F69 !important; font-size: .85rem; text-decoration: underline; }
 .st-key-taille_texte [data-testid="stButtonGroup"],
 .st-key-taille_texte [data-testid="stButtonGroup"] > div { width: 100%; display: flex; }
 .st-key-taille_texte button { flex: 1 1 0; min-width: 3rem; padding-left: 0.4rem; padding-right: 0.4rem; font-weight: 700; }
@@ -95,9 +99,14 @@ PAGES = {
 
 # Liens discrets en bas du menu
 PAGES_BAS = {
+    "Les coulisses du projet": (":material/auto_awesome:", coulisses),
     "Espace professionnel": (":material/work:", admin),
     "Confidentialité": (":material/lock:", confidentialite),
 }
+
+def se_deconnecter():
+    st.session_state.pop("utilisateur", None)
+
 
 def ouvrir_messages():
     """Clic sur l'alerte du menu : ouvre l'espace pro directement sur les messages."""
@@ -118,6 +127,17 @@ with st.sidebar:
 
     # Taille du texte, pour nos lecteurs seniors : agrandit tout le site (le choix reste actif sur toutes les pages)
     taille = st.segmented_control("Taille du texte", list(TAILLES_TEXTE), default="A", key="taille_texte") or "A"
+
+    # Qui est connecté : visible sur toutes les pages, avec une déconnexion en un clic
+    compte = utilisateur()
+    if compte:
+        with st.container(key="connecte"):
+            nom = compte.get('prenom') or compte['identifiant']
+            st.markdown(f"<div class='badge-connecte'>👤 Connecté(e) : <b>{nom}</b><br>"
+                        f"<span>Compte {ROLES.get(compte['role'], '').lower()}</span></div>",
+                        unsafe_allow_html=True)
+            st.button("Se déconnecter", key="deconnexion_menu", type="tertiary", icon=":material/logout:",
+                      on_click=se_deconnecter)
 
     # Un nouveau clic dans le menu principal referme une page du bas
     if st.session_state.get("menu_precedent") != choix:
