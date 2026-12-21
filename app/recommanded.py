@@ -86,12 +86,13 @@ def trainfiveneighbors(
     )
 
     X = preprocessor.fit_transform(base)
-    knn = NearestNeighbors(n_neighbors=6, metric="cosine").fit(X)
+    knn = NearestNeighbors(n_neighbors=11, metric="cosine").fit(X)
     return knn, X
 
 
 def fiveneighbors(titre, base, knn, X):
     """recupere les 5 livres les plus proches d'un titre donne
+    en limitant la sur-representation de l'auteur recherche.
     Args:
         titre (str) : le titre du livre recherche
         base (dataframe) : le dataframe contenant le catalogue de livres
@@ -118,9 +119,32 @@ def fiveneighbors(titre, base, knn, X):
     tables_resultats["resume"] = base["resume"].iloc[indices[0]].values
     tables_resultats["note_pd"] = base["moy_pondere"].iloc[indices[0]].values
 
+    # Retire le livre recherche des resultats
     tables_resultats = tables_resultats[
         tables_resultats["indices"] != idx
     ].reset_index(drop=True)
+
+    # Recupere le nom de l'auteur du livre recherche
+    auteur = base["auteur_1"].iloc[idx]
+    # Compte le nombre de fois ou l'auteur recherche apparait dans les resultats
+    val_auteur = (tables_resultats["auteur"] == auteur).sum()
+
+    # Si l'auteur apparait plus de 3 fois et qu'il y a assez de resultats,
+    # on ne garde que ses 2 meilleurs matchs
+    if val_auteur > 3 and len(tables_resultats) > 5:
+        liste_idx = (
+            tables_resultats[tables_resultats["auteur"] == auteur]
+            .sort_values(by="match%", ascending=False)
+            .index.tolist()
+        )
+        # Supprime les deux premieres occurrences de la liste (pour les conserver)
+        del liste_idx[0:2]
+        # Supprime de la table les autres livres de cet auteur
+        tables_resultats = tables_resultats.drop(index=liste_idx)
+
+    # On garde les 5 premiers resultats et on reindexe proprement
+    tables_resultats = tables_resultats.head(5).reset_index(drop=True)
+
     return tables_resultats, idx
 
 

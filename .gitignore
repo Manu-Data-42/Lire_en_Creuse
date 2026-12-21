@@ -11,4 +11,5 @@ Data/
 donnees_propres/
 visuels/
 Sprints/
-
+!Lire_en_Creuse/donnees_propres/basefr_titres_sauvegardes.csv
+!Lire_en_Creuse/donnees_propres/basefrresume.csv
