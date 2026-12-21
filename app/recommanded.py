@@ -86,7 +86,7 @@ def trainfiveneighbors(
     )
 
     X = preprocessor.fit_transform(base)
-    knn = NearestNeighbors(n_neighbors=11, metric="cosine").fit(X)
+    knn = NearestNeighbors(n_neighbors=51, metric="cosine").fit(X)
     return knn, X
 
 
