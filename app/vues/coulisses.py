@@ -86,13 +86,18 @@ def style():
     html(f"""
     <style>
     .hero-coulisses {{
-        position: relative; overflow: hidden; border-radius: 28px; padding: clamp(24px, 4vw, 44px);
+        position: relative; overflow: hidden; border-radius: 28px; padding: clamp(22px, 3vw, 34px) clamp(24px, 4vw, 44px);
         background: {DEGRADE}; color: #FFFFFF; margin-bottom: 1.5rem;
     }}
     .hero-coulisses::after {{
         content: ""; position: absolute; right: -90px; top: -90px; width: 320px; height: 320px;
         border-radius: 50%; background: rgba(255,255,255,.08);
     }}
+    .hero-logo {{ position: absolute; right: clamp(24px, 4vw, 48px); top: 50%; transform: translateY(-50%); z-index: 1;
+        width: 150px; background: #FFFFFF; border-radius: 26px; padding: 18px 22px; box-sizing: border-box;
+        box-shadow: 0 14px 30px rgba(10,20,60,.25); }}
+    .hero-logo img {{ width: 100%; display: block; }}
+    .hero-coulisses .contenu {{ position: relative; z-index: 1; max-width: calc(100% - 190px); }}
     .hero-coulisses .badge {{ display: inline-block; padding: 6px 12px; border-radius: 999px;
         background: rgba(255,255,255,.16); font-size: .8rem; font-weight: 800; letter-spacing: .06em; }}
     .hero-coulisses h1 {{ color: #FFFFFF; font-size: clamp(2rem, 3.6vw, 2.8rem); line-height: 1.1; margin: 14px 0 10px; padding: 0; }}
@@ -161,6 +166,19 @@ def style():
     .logo-outil {{ width: 64px; height: 40px; object-fit: contain; }}
     .picto {{ height: 40px; font-size: 1.8rem; line-height: 40px; }}
 
+    /* navigation entre les parties : pastilles numérotées en haut, Précédent / Suivant en bas */
+    .st-key-nav_coulisses {{ background: #FFFFFF; border: 1px solid #E3E8F5; border-radius: 18px; padding: 10px 14px; margin-bottom: .4rem; }}
+    .st-key-nav_coulisses .compteur {{ font-size: .8rem; font-weight: 800; letter-spacing: .08em; color: #3E5A94; }}
+    .st-key-nav_coulisses button {{ border-radius: 999px; min-height: 40px; border: 1px solid #DCE4F2; background: #F6F8FC; padding: 0 8px; }}
+    .st-key-nav_coulisses button p {{ font-size: .85rem; font-weight: 800; color: #344F8C; white-space: nowrap; }}
+    .st-key-nav_coulisses button[data-testid="stBaseButton-primary"] {{ background: #6E4CD3; border-color: #6E4CD3; }}
+    .st-key-nav_coulisses button[data-testid="stBaseButton-primary"] p {{ color: #FFFFFF; }}
+    .st-key-nav_bas {{ margin-top: 1.6rem; }}
+    .st-key-nav_bas button {{ min-height: 52px; border-radius: 14px; border: 2px solid #3E5A94; }}
+    .st-key-nav_bas button p {{ font-weight: 800; color: #3E5A94; font-size: 1rem; }}
+    .st-key-nav_bas button[data-testid="stBaseButton-primary"] {{ background: #FF7A5C; border-color: #FF7A5C;
+        box-shadow: 0 6px 18px rgba(255,122,92,.35); }}
+    .st-key-nav_bas button[data-testid="stBaseButton-primary"] p {{ color: #FFFFFF; }}
     .limites {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }}
     .limite {{ display: flex; flex-direction: column; gap: 8px; }}
     .limite .icone {{ font-size: 1.8rem; }}
@@ -179,6 +197,11 @@ def style():
 
     @media (max-width: 640px) {{
         .equipe, .outils, .limites {{ grid-template-columns: 1fr 1fr; }}
+        .hero-logo {{ display: none; }}
+        .st-key-nav_coulisses [data-testid="stHorizontalBlock"] {{ flex-direction: row !important; flex-wrap: wrap !important; gap: 6px !important; }}
+        .st-key-nav_coulisses [data-testid="stColumn"] {{ flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }}
+        .st-key-nav_coulisses [data-testid="stColumn"]:first-child {{ flex: 1 1 100% !important; }}
+        .hero-coulisses .contenu {{ max-width: 100%; }}
         .client {{ grid-template-columns: 1fr; }}
         .route {{ flex-wrap: wrap; row-gap: 18px; }}
         .route::before {{ display: none; }}
@@ -258,30 +281,15 @@ def carte_du_moteur(livres):
 
 
 # ------------------------------------------------------------------
-def afficher():
-    livres = charger_livres()
-    style()
-
-    html(f"""
-    <div class="hero-coulisses">
-      <span class="badge">DATA PULSE × RÉSEAU LIRE EN CREUSE</span>
-      <h1>Les coulisses du projet<br><span class="or">« Que lire ensuite ? »</span></h1>
-      <div style="font-size:1.1rem; max-width:640px; position:relative; z-index:1;">
-        Comment quatre data analystes ont construit le libraire numérique du réseau.</div>
-      <div class="sommaire">
-        <a href="#equipe">① L’équipe</a><a href="#client">② Le client</a><a href="#route">③ Notre route</a>
-        <a href="#moteur">④ Le moteur</a><a href="#outils">⑤ Nos outils</a><a href="#suite">⑥ Et ensuite ?</a>
-      </div>
-    </div>""")
-
-    # 1. L'équipe
+def partie_equipe(livres):
     titre_partie("equipe", 1, "L’ÉQUIPE", "Data Pulse, notre cabinet",
                  "Quatre data analystes au service des organisations qui veulent mieux comprendre leur public.")
     html('<div class="equipe">' + "".join(
         f'<div class="carte-c membre"><span class="avatar"><img src="{image64(PHOTOS / f)}" alt="{n}"></span>'
         f'<span class="role">{r}</span><b style="color:#1F2F5C;">{n}</b></div>' for f, r, n in EQUIPE) + "</div>")
 
-    # 2. Le client
+
+def partie_client(livres):
     titre_partie("client", 2, "LE CLIENT", "Le Réseau Lire en Creuse Bruyere",
                  "5 médiathèques rurales, une fréquentation qui baisse, un public senior qui lit beaucoup.")
     chiffres = [("4/10", "Creusois ont 60 ans et plus", "#1F8A80"),
@@ -297,7 +305,8 @@ def afficher():
     col_bouton.button("Découvrir nos 5 médiathèques", icon=":material/arrow_forward:", key="vers_mediatheques",
                       on_click=aller, args=("Nos médiathèques",), use_container_width=True)
 
-    # 3. Notre route
+
+def partie_route(livres):
     titre_partie("route", 3, "NOTRE ROUTE", "Six étapes, comme sur un GPS",
                  "Passez la souris sur une étape (ou touchez-la) pour voir ce qu’elle a apporté.")
     route = "".join(
@@ -307,13 +316,15 @@ def afficher():
     html(f'<div class="carte-c" style="padding-bottom:8px;"><div class="route">{route}</div>'
          f'<p class="aide-route">📍 L’étape 6, c’est l’application que vous allez découvrir.</p></div>')
 
-    # 4. Le moteur
+
+def partie_moteur(livres):
     titre_partie("moteur", 4, "LE MOTEUR", f"La carte des {len(livres):,} livres".replace(",", "\u00a0"),
                  "Chaque point est un livre, placé selon ses sujets, son genre, son auteur et son époque. "
                  "Les livres proches sur la carte se ressemblent : ce sont nos suggestions.")
     carte_du_moteur(livres)
 
-    # 5. Nos outils
+
+def partie_outils(livres):
     titre_partie("outils", 5, "NOS OUTILS", "Les outils, et à quoi ils servent", "Rangés par usage. Passez la souris sur un logo pour voir son rôle.")
     cartes = []
     for categorie, couleur, outils in OUTILS_PROJET:
@@ -325,7 +336,8 @@ def afficher():
     html("<div style='font-size:.85rem; color:#4A5F8C; margin-top:8px;'>L’usage de l’IA est déclaré et vérifié "
          "dans la documentation du projet (README).</div>")
 
-    # 6. Et ensuite ?
+
+def partie_suite(livres):
     titre_partie("suite", 6, "ET ENSUITE ?", "Nos limites, notre feuille de route",
                  "Ce que l’outil ne sait pas encore faire, et comment l’améliorer.")
     limites = [("🏷️", "Des sujets trop vagues", "Certaines romances se ressemblent toutes pour le moteur.",
@@ -347,3 +359,61 @@ def afficher():
         col_texte.markdown("### Place à la démonstration !")
         col_bouton.button("Découvrir l’application", icon=":material/arrow_forward:", key="vers_demo",
                           on_click=aller, args=("Accueil",), use_container_width=True)
+
+
+PARTIES = [("① L’équipe", partie_equipe), ("② Le client", partie_client), ("③ Notre route", partie_route),
+           ("④ Le moteur", partie_moteur), ("⑤ Nos outils", partie_outils), ("⑥ Et ensuite ?", partie_suite)]
+
+
+def aller_partie(numero):
+    st.session_state["partie_coulisses"] = numero
+
+
+def navigation_haut(actuelle):
+    """Les 6 parties en pastilles numérotées : on avance dans l'ordre, ou on saute directement à une partie."""
+    with st.container(key="nav_coulisses"):
+        cols = st.columns([1.3] + [1] * len(PARTIES), vertical_alignment="center")
+        cols[0].markdown(f"<span class='compteur'>LES COULISSES · {actuelle + 1} / {len(PARTIES)}</span>",
+                         unsafe_allow_html=True)
+        for k, (col, (nom, _)) in enumerate(zip(cols[1:], PARTIES)):
+            col.button(nom, key=f"partie_{k}", type="primary" if k == actuelle else "secondary",
+                       on_click=aller_partie, args=(k,), use_container_width=True)
+
+
+def navigation_bas(actuelle):
+    """Précédent / Suivant, avec le nom de la partie qui vient : une transition toute prête pour l'oral."""
+    with st.container(key="nav_bas"):
+        col_prec, _, col_suiv = st.columns([1, 1.5, 1])
+        if actuelle > 0:
+            col_prec.button(f"← {PARTIES[actuelle - 1][0][2:]}", key="precedent", on_click=aller_partie,
+                            args=(actuelle - 1,), use_container_width=True)
+        if actuelle < len(PARTIES) - 1:
+            col_suiv.button(f"{PARTIES[actuelle + 1][0][2:]} →", key="suivant", type="primary", on_click=aller_partie,
+                            args=(actuelle + 1,), use_container_width=True)
+
+
+def afficher():
+    livres = charger_livres()
+    style()
+
+    html(f"""
+    <div class="hero-coulisses">
+      <div class="hero-logo"><img src="{image64(DOSSIER / 'assets' / 'logo_datapulse.png')}" alt="Logo Data Pulse"></div>
+      <div class="contenu">
+      <span class="badge">DATA PULSE × RÉSEAU LIRE EN CREUSE</span>
+      <h1>Les coulisses du projet<br><span class="or">« Que lire ensuite ? »</span></h1>
+      <div style="font-size:1.1rem; max-width:640px; position:relative; z-index:1;">
+        Comment quatre data analystes ont construit le libraire numérique du réseau.</div>
+      </div>
+    </div>""")
+
+    tout_voir = st.toggle("Tout voir sur une page", key="coulisses_tout_voir")
+    if tout_voir:
+        for _, partie in PARTIES:
+            partie(livres)
+        return
+
+    actuelle = st.session_state.get("partie_coulisses", 0)
+    navigation_haut(actuelle)
+    PARTIES[actuelle][1](livres)
+    navigation_bas(actuelle)
