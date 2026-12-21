@@ -191,7 +191,8 @@ def style_page():
         background: #FFFFFF; border-radius: 20px; padding: 8px 8px 8px 10px;
         box-shadow: 0 14px 30px rgba(10,20,60,0.25);
     }
-    .st-key-mode_recherche button { border: none; background: #EEF1F8; min-height: 44px; }
+    .st-key-mode_recherche button { border: none; background: #EEF1F8; min-height: 44px; padding: 0 12px; }
+    .st-key-mode_recherche p { white-space: nowrap; overflow: visible; }
     .st-key-mode_recherche button p { color: #6B7A9C; font-weight: 800; }
     .st-key-mode_recherche button[data-testid="stBaseButton-segmented_controlActive"] {
         background: #344F8C;
@@ -233,17 +234,20 @@ def style_page():
     .flip-bouton[open] .t2 { display: inline; }
 
     /* champ de recherche blanc et bouton « Rechercher » corail */
-    .st-key-hero [data-testid="stForm"] { border: none; padding: 0; }
+    .st-key-saisie div[data-baseweb="select"] > div {
+        min-height: 56px; font-size: 1.05rem; border-radius: 16px; border: none; background: #FFFFFF;
+    }
+    .st-key-saisie div[data-baseweb="select"] input, .st-key-saisie div[data-baseweb="select"] span { color: #24365F; }
     .st-key-hero [data-testid="stTextInput"] input {
         min-height: 56px; font-size: 1.1rem; border-radius: 16px; background: #FFFFFF; color: #24365F;
     }
     .st-key-hero [data-testid="stTextInput"] div[data-baseweb="input"] { border-radius: 16px; border: none; }
-    .st-key-hero button[data-testid="stBaseButton-primaryFormSubmit"] {
+    .st-key-bouton_rechercher button {
         min-height: 56px; border-radius: 16px; border: none; background: #FF7A5C;
         box-shadow: 0 6px 18px rgba(255, 122, 92, 0.45);
     }
-    .st-key-hero button[data-testid="stBaseButton-primaryFormSubmit"]:hover { background: #F2603F; }
-    .st-key-hero button[data-testid="stBaseButton-primaryFormSubmit"] p { color: #FFFFFF; font-weight: 800; font-size: 1.05rem; }
+    .st-key-bouton_rechercher button:hover { background: #F2603F; }
+    .st-key-bouton_rechercher button p { color: #FFFFFF; font-weight: 800; font-size: 1.05rem; }
 
     /* « Pas d'idée ? Laissez-vous surprendre » : un simple lien */
     .st-key-surprise button p { color: #FFFFFF; text-decoration: underline; font-weight: 700; }
@@ -277,8 +281,8 @@ def style_page():
     @media (max-width: 640px) {
         .st-key-hero { padding: 20px 16px; gap: 10px; border-radius: 20px; }
         .st-key-hero .sous-titre-bandeau { font-size: 1rem !important; margin-top: 6px !important; }
-        .st-key-hero [data-testid="stTextInput"] input { min-height: 48px; font-size: 1rem; }
-        .st-key-hero button[data-testid="stBaseButton-primaryFormSubmit"] { min-height: 48px; }
+        .st-key-saisie div[data-baseweb="select"] > div { min-height: 48px; font-size: 1rem; }
+        .st-key-bouton_rechercher button { min-height: 48px; }
         .st-key-themes [data-testid="stHorizontalBlock"] {
             flex-direction: row !important; flex-wrap: wrap !important; gap: 8px !important;
         }
@@ -557,6 +561,7 @@ def choisir_suggestion(valeur):
 def changer_mode():
     if not st.session_state.get("mode_recherche"):
         st.session_state["mode_recherche"] = "Titre"
+    st.session_state["saisie"] = None
     for cle in ["recherche", "recherche_auteur"]:
         st.session_state[cle] = None
     st.session_state["suggestions"] = []
@@ -597,7 +602,7 @@ def afficher():
     st.session_state.setdefault("mode_recherche", "Titre")
 
     with st.container(key="hero"):
-        col_texte, col_pile = st.columns([1.6, 1], vertical_alignment="center", gap="large")
+        col_texte, col_pile = st.columns([1.9, 1], vertical_alignment="center", gap="large")
         with col_pile:
             pile_de_livres()
         with col_texte:
@@ -605,18 +610,25 @@ def afficher():
 
             # 1. Recherche par titre ou par auteur : on tape, puis « Rechercher » (ou Entrée)
             with st.container(key="barre"):
-                col_mode, col_form = st.columns([1.5, 5], vertical_alignment="center", gap="small")
+                col_mode, col_form = st.columns([1.8, 5], vertical_alignment="center", gap="small")
                 mode = col_mode.segmented_control("Chercher par", ["Titre", "Auteur"], key="mode_recherche",
                                                   label_visibility="collapsed", on_change=changer_mode) or "Titre"
                 with col_form:
-                    with st.form("form_recherche", border=False):
-                        col_saisie, col_bouton = st.columns([3, 1.3], vertical_alignment="center", gap="small")
-                        col_saisie.text_input("Recherche", key="saisie", label_visibility="collapsed",
-                                              placeholder=("Misery, Le Petit Prince…" if mode == "Titre"
-                                                           else "Agatha Christie, Stephen King…"))
-                        col_bouton.form_submit_button("Rechercher", icon=":material/search:", type="primary",
-                                                      use_container_width=True, on_click=lancer_recherche,
-                                                      args=(livres,))
+                    # liste qui se complète pendant qu'on tape (« harry » → Harry Potter…) ;
+                    # un texte hors liste est accepté aussi : la recherche tolérante prend le relais
+                    if mode == "Titre":
+                        options = sorted(libelles.values(), key=str.lower)
+                    else:
+                        options = sorted(pd.unique(livres[["auteur_1", "auteur_2", "auteur_3"]].stack().dropna()),
+                                         key=str.lower)
+                    col_saisie, col_bouton = st.columns([2.4, 1.4], vertical_alignment="center", gap="small")
+                    col_saisie.selectbox("Recherche", options, index=None, key="saisie",
+                                         accept_new_options=True, label_visibility="collapsed",
+                                         placeholder=("Tapez : harry, misery, petit prince…" if mode == "Titre"
+                                                      else "Tapez : agatha, stephen king…"),
+                                         on_change=lancer_recherche, args=(livres,))
+                    col_bouton.button("Rechercher", icon=":material/search:", type="primary", key="bouton_rechercher",
+                                      use_container_width=True, on_click=lancer_recherche, args=(livres,))
 
             # plusieurs résultats possibles : « Vouliez-vous dire… »
             suggestions = st.session_state.get("suggestions", [])
