@@ -28,6 +28,18 @@ img.couverture {
 }
 @keyframes chargement { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 
+/* « Plus de couleur » : J'aime en rose, À lire en turquoise (plein quand le livre est dans la liste) */
+[class*="st-key-coeur_"] button { background: #FFE4EC; border: none; }
+[class*="st-key-coeur_"] button p, [class*="st-key-coeur_"] button span { color: #D6336C !important; font-weight: 800; }
+[class*="st-key-coeur_"] button[data-testid="stBaseButton-primary"] { background: #D6336C; }
+[class*="st-key-coeur_"] button[data-testid="stBaseButton-primary"] p,
+[class*="st-key-coeur_"] button[data-testid="stBaseButton-primary"] span { color: #FFFFFF !important; }
+[class*="st-key-lire_"] button { background: #E3F5F2; border: none; }
+[class*="st-key-lire_"] button p, [class*="st-key-lire_"] button span { color: #1F6F69 !important; font-weight: 800; }
+[class*="st-key-lire_"] button[data-testid="stBaseButton-primary"] { background: #2A8F87; }
+[class*="st-key-lire_"] button[data-testid="stBaseButton-primary"] p,
+[class*="st-key-lire_"] button[data-testid="stBaseButton-primary"] span { color: #FFFFFF !important; }
+
 /* Téléphone : les rangées de 4 ou 5 cartes de livres (avec couverture) passent à 2 cartes par ligne */
 @media (max-width: 640px) {
     .block-container { padding-top: 3.5rem; }   /* moins de vide en haut de page */
