@@ -14,6 +14,9 @@ from recommanded import fiveneighbors
 DOSSIER = Path(__file__).resolve().parent.parent
 OUTILS = DOSSIER / "assets" / "outils"
 PHOTOS = DOSSIER / "assets" / "equipe"
+# Lien YouTube de la vidéo de démonstration (à coller ici une fois la vidéo en ligne)
+VIDEO_DEMO = ""
+
 DEGRADE = "linear-gradient(135deg, #1F8A80 0%, #344F8C 50%, #6E4CD3 100%)"
 
 COULEURS_THEMES = {"roman": "#7A5BD6", "policier": "#3E5A94", "histoire": "#2A8F87",
@@ -170,7 +173,7 @@ def style():
     .st-key-nav_coulisses {{ background: #FFFFFF; border: 1px solid #E3E8F5; border-radius: 18px; padding: 10px 14px; margin-bottom: .4rem; }}
     .st-key-nav_coulisses .compteur {{ font-size: .8rem; font-weight: 800; letter-spacing: .08em; color: #3E5A94; }}
     .st-key-nav_coulisses button {{ border-radius: 999px; min-height: 40px; border: 1px solid #DCE4F2; background: #F6F8FC; padding: 0 8px; }}
-    .st-key-nav_coulisses button p {{ font-size: .85rem; font-weight: 800; color: #344F8C; white-space: nowrap; }}
+    .st-key-nav_coulisses button p {{ font-size: .78rem; font-weight: 800; color: #344F8C; white-space: nowrap; }}
     .st-key-nav_coulisses button[data-testid="stBaseButton-primary"] {{ background: #6E4CD3; border-color: #6E4CD3; }}
     .st-key-nav_coulisses button[data-testid="stBaseButton-primary"] p {{ color: #FFFFFF; }}
     .st-key-nav_bas {{ margin-top: 1.6rem; }}
@@ -179,6 +182,32 @@ def style():
     .st-key-nav_bas button[data-testid="stBaseButton-primary"] {{ background: #FF7A5C; border-color: #FF7A5C;
         box-shadow: 0 6px 18px rgba(255,122,92,.35); }}
     .st-key-nav_bas button[data-testid="stBaseButton-primary"] p {{ color: #FFFFFF; }}
+    /* ---- mode présentation : la partie dans un cadre de « slide » ---- */
+    .st-key-slide {{
+        position: relative; overflow: hidden; min-height: 70vh; padding: 30px 40px 18px 46px;
+        border-radius: 24px; border: 1px solid #E3E8F5; border-left: 10px solid transparent;
+        background: linear-gradient(#FFFFFF, #FFFFFF) padding-box, {DEGRADE} border-box;
+        box-shadow: 0 24px 60px rgba(31,47,92,.18);
+    }}
+    .st-key-slide::before {{ content: ""; position: absolute; right: -80px; top: -80px; width: 240px; height: 240px;
+        border-radius: 50%; background: #F1ECFF; }}
+    .st-key-slide > div:last-child {{ margin-top: auto; }}
+    .st-key-slide .titre-partie {{ margin-top: 0; position: relative; }}
+    .pied-slide {{ display: flex; justify-content: space-between; font-size: .85rem; color: #4A5F8C;
+        border-top: 1px solid #EEF1F8; padding-top: 10px; margin-top: 18px; }}
+    .pied-slide b {{ color: #3E5A94; }}
+    .trait-titre {{ width: 110px; height: 7px; border-radius: 4px; margin: 8px 0 4px;
+        background: linear-gradient(90deg, #4FD1C5, #7EA8F7, #A78BFA); }}
+    .logo-titre {{ width: 74px; flex: none; position: relative; z-index: 1; }}
+    .titre-nav {{ font-weight: 800; color: #1F2F5C; font-size: 1.05rem; }}
+    .st-key-precedent, .st-key-suivant {{ display: flex; justify-content: center; }}
+    .st-key-precedent button, .st-key-suivant button {{ width: 64px; height: 64px; min-height: 64px; border-radius: 50%;
+        padding: 0; border: 2px solid #3E5A94; background: #FFFFFF; }}
+    .st-key-precedent button p, .st-key-suivant button p {{ font-size: 1.6rem; font-weight: 800; color: #3E5A94; }}
+    .st-key-suivant button {{ background: #FF7A5C; border-color: #FF7A5C; box-shadow: 0 8px 18px rgba(255,122,92,.4); }}
+    .st-key-suivant button p {{ color: #FFFFFF; }}
+    .nom-fleche {{ text-align: center; font-size: .8rem; font-weight: 800; color: #3E5A94; margin-top: 4px; }}
+    .astuce {{ text-align: center; font-size: .8rem; color: #4A5F8C; margin-top: .8rem; }}
     .limites {{ display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }}
     .limite {{ display: flex; flex-direction: column; gap: 8px; }}
     .limite .icone {{ font-size: 1.8rem; }}
@@ -186,6 +215,19 @@ def style():
     .limite .pb {{ font-size: .88rem; color: #4A5F8C; flex: 1; }}
     .limite .solution {{ font-size: .85rem; font-weight: 800; color: #1F6F69; background: #E3F5F2;
         border-radius: 10px; padding: 8px 10px; }}
+    .video-attente {{ aspect-ratio: 16 / 9; border-radius: 22px; background: {DEGRADE}; color: #FFFFFF;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 4rem; }}
+    .video-attente span {{ font-size: 1.05rem; margin-top: 6px; opacity: .9; }}
+    .merci {{ border-radius: 28px; padding: clamp(28px, 5vw, 56px); background: {DEGRADE}; color: #FFFFFF;
+        text-align: center; margin: 1rem 0 1.4rem; }}
+    .eyebrow-merci {{ font-size: .85rem; font-weight: 800; letter-spacing: .14em; color: #FFD08A; }}
+    .grand-merci {{ font-size: clamp(3rem, 7vw, 5rem); font-weight: 800; line-height: 1.1; margin-top: 8px; }}
+    .sous-merci {{ font-size: 1.2rem; opacity: .92; }}
+    .logos-merci {{ display: flex; align-items: center; justify-content: center; gap: 24px; margin: 28px 0 20px; flex-wrap: wrap; }}
+    .tuile-logo {{ background: #FFFFFF; border-radius: 22px; padding: 16px 22px; display: inline-flex;
+        box-shadow: 0 14px 30px rgba(10,20,60,.25); }}
+    .fois {{ font-size: 2rem; opacity: .8; }}
+    .question {{ font-size: 1.5rem; font-weight: 800; }}
     .st-key-vers_mediatheques button, .st-key-vers_demo button {{
         background: #FF7A5C; border: none; border-radius: 14px; min-height: 50px;
         box-shadow: 0 6px 18px rgba(255,122,92,.35);
@@ -198,6 +240,8 @@ def style():
     @media (max-width: 640px) {{
         .equipe, .outils, .limites {{ grid-template-columns: 1fr 1fr; }}
         .hero-logo {{ display: none; }}
+        .st-key-slide {{ padding: 18px 16px; min-height: 0; border-left-width: 6px; }}
+        .logo-titre {{ display: none; }}
         .st-key-nav_coulisses [data-testid="stHorizontalBlock"] {{ flex-direction: row !important; flex-wrap: wrap !important; gap: 6px !important; }}
         .st-key-nav_coulisses [data-testid="stColumn"] {{ flex: 0 0 auto !important; width: auto !important; min-width: 0 !important; }}
         .st-key-nav_coulisses [data-testid="stColumn"]:first-child {{ flex: 1 1 100% !important; }}
@@ -213,12 +257,16 @@ def style():
 
 
 def titre_partie(ancre, num, eyebrow, titre, sous_titre):
-    html(f"""<div class="titre-partie" id="{ancre}"><span class="num">{num}</span><div>
-    <div class="eyebrow">{eyebrow}</div><h2>{titre}</h2><p>{sous_titre}</p></div></div>""")
+    logo_dp = image64(DOSSIER / "assets" / "logo_datapulse.png")
+    html(f"""<div class="titre-partie" id="{ancre}"><span class="num">{num}</span><div style="flex:1;">
+    <div class="eyebrow">{eyebrow}</div><h2>{titre}</h2><div class="trait-titre"></div><p>{sous_titre}</p></div>
+    <img class="logo-titre" src="{logo_dp}" alt=""></div>""")
 
 
 def aller(page):
     st.session_state["aller_a"] = page
+    if page == "Nos médiathèques":
+        st.session_state["depuis_coulisses"] = True   # la page Médiathèques proposera d'y revenir
 
 
 # ------------------------------------------------------------------
@@ -338,7 +386,7 @@ def partie_outils(livres):
 
 
 def partie_suite(livres):
-    titre_partie("suite", 6, "ET ENSUITE ?", "Nos limites, notre feuille de route",
+    titre_partie("suite", 7, "ET ENSUITE ?", "Nos limites, notre feuille de route",
                  "Ce que l’outil ne sait pas encore faire, et comment l’améliorer.")
     limites = [("🏷️", "Des sujets trop vagues", "Certaines romances se ressemblent toutes pour le moteur.",
                 "Comparer aussi les résumés"),
@@ -354,15 +402,41 @@ def partie_suite(livres):
         f'<div class="carte-c limite"><span class="icone">{i}</span><b>{t}</b><span class="pb">{p}</span>'
         f'<span class="solution">→ {s}</span></div>' for i, t, p, s in limites) + "</div>")
 
-    with st.container(key="bloc_demo"):
-        col_texte, col_bouton = st.columns([2, 1], vertical_alignment="center")
-        col_texte.markdown("### Place à la démonstration !")
-        col_bouton.button("Découvrir l’application", icon=":material/arrow_forward:", key="vers_demo",
-                          on_click=aller, args=("Accueil",), use_container_width=True)
+
+def partie_demo(livres):
+    titre_partie("demo", 6, "LA DÉMONSTRATION", "Marguerite cherche sa prochaine lecture",
+                 "Le parcours d’une lectrice, puis d’une bibliothécaire, dans l’application.")
+    _, col_video, _ = st.columns([0.08, 1, 0.08])
+    with col_video:
+        if VIDEO_DEMO:
+            st.video(VIDEO_DEMO)
+        else:
+            html('<div class="video-attente">▶<br><span>La vidéo de démonstration apparaîtra ici.</span></div>')
+
+
+def partie_merci(livres):
+    logo_client = image64(DOSSIER / "assets" / "logo_lire_en_creuse_datapulse.png")
+    logo_dp = image64(DOSSIER / "assets" / "logo_datapulse.png")
+    html(f"""
+    <div class="merci">
+      <div class="eyebrow-merci">QUESTIONS ET RÉPONSES</div>
+      <div class="grand-merci">Merci&nbsp;!</div>
+      <div class="sous-merci">Et bonne lecture, Marguerite.</div>
+      <div class="logos-merci">
+        <span class="tuile-logo"><img src="{logo_dp}" alt="Logo Data Pulse" style="height:110px;"></span>
+        <span class="fois">×</span>
+        <span class="tuile-logo"><img src="{logo_client}" alt="Logo du Réseau Lire en Creuse Bruyere" style="height:80px;"></span>
+      </div>
+      <div class="question">💬 Vos questions&nbsp;?</div>
+    </div>""")
+    _, col_bouton, _ = st.columns([1, 1, 1])
+    col_bouton.button("Essayer l’application", icon=":material/arrow_forward:", key="vers_demo",
+                      on_click=aller, args=("Accueil",), use_container_width=True)
 
 
 PARTIES = [("① L’équipe", partie_equipe), ("② Le client", partie_client), ("③ Notre route", partie_route),
-           ("④ Le moteur", partie_moteur), ("⑤ Nos outils", partie_outils), ("⑥ Et ensuite ?", partie_suite)]
+           ("④ Le moteur", partie_moteur), ("⑤ Nos outils", partie_outils), ("⑥ La démo", partie_demo),
+           ("⑦ Et ensuite ?", partie_suite), ("⑧ Merci", partie_merci)]
 
 
 def aller_partie(numero):
@@ -370,33 +444,33 @@ def aller_partie(numero):
 
 
 def navigation_haut(actuelle):
-    """Les 6 parties en pastilles numérotées : on avance dans l'ordre, ou on saute directement à une partie."""
+    """En haut : le titre de la page et les 8 parties en pastilles (saut direct à une partie)."""
     with st.container(key="nav_coulisses"):
-        cols = st.columns([1.3] + [1] * len(PARTIES), vertical_alignment="center")
-        cols[0].markdown(f"<span class='compteur'>LES COULISSES · {actuelle + 1} / {len(PARTIES)}</span>",
-                         unsafe_allow_html=True)
+        cols = st.columns([1.6] + [1] * len(PARTIES), vertical_alignment="center", gap="small")
+        cols[0].markdown("<span class='titre-nav'>✨ Les coulisses du projet</span>", unsafe_allow_html=True)
         for k, (col, (nom, _)) in enumerate(zip(cols[1:], PARTIES)):
             col.button(nom, key=f"partie_{k}", type="primary" if k == actuelle else "secondary",
                        on_click=aller_partie, args=(k,), use_container_width=True)
 
 
-def navigation_bas(actuelle):
-    """Précédent / Suivant, avec le nom de la partie qui vient : une transition toute prête pour l'oral."""
-    with st.container(key="nav_bas"):
-        col_prec, _, col_suiv = st.columns([1, 1.5, 1])
-        if actuelle > 0:
-            col_prec.button(f"← {PARTIES[actuelle - 1][0][2:]}", key="precedent", on_click=aller_partie,
-                            args=(actuelle - 1,), use_container_width=True)
-        if actuelle < len(PARTIES) - 1:
-            col_suiv.button(f"{PARTIES[actuelle + 1][0][2:]} →", key="suivant", type="primary", on_click=aller_partie,
-                            args=(actuelle + 1,), use_container_width=True)
+def fleche(actuelle, sens):
+    """Grande flèche ronde à côté de la « slide », avec le nom de la partie d'avant ou d'après."""
+    cible = actuelle + sens
+    if not 0 <= cible < len(PARTIES):
+        return
+    st.button("←" if sens < 0 else "→", key="precedent" if sens < 0 else "suivant",
+              type="secondary" if sens < 0 else "primary", on_click=aller_partie, args=(cible,))
+    html(f"<div class='nom-fleche'>{PARTIES[cible][0][2:]}</div>")
 
 
 def afficher():
     livres = charger_livres()
     style()
+    actuelle = st.session_state.get("partie_coulisses", 0)
 
-    html(f"""
+    # Version « tout sur une page » (pour un visiteur) : bandeau + les 8 parties à la suite
+    if st.session_state.get("coulisses_tout_voir"):
+        html(f"""
     <div class="hero-coulisses">
       <div class="hero-logo"><img src="{image64(DOSSIER / 'assets' / 'logo_datapulse.png')}" alt="Logo Data Pulse"></div>
       <div class="contenu">
@@ -406,14 +480,22 @@ def afficher():
         Comment quatre data analystes ont construit le libraire numérique du réseau.</div>
       </div>
     </div>""")
-
-    tout_voir = st.toggle("Tout voir sur une page", key="coulisses_tout_voir")
-    if tout_voir:
+        st.toggle("Tout voir sur une page", key="coulisses_tout_voir")
         for _, partie in PARTIES:
             partie(livres)
         return
 
-    actuelle = st.session_state.get("partie_coulisses", 0)
+    # Mode présentation : une partie à la fois, dans un cadre de « slide », flèches de chaque côté
     navigation_haut(actuelle)
-    PARTIES[actuelle][1](livres)
-    navigation_bas(actuelle)
+    col_g, col_slide, col_d = st.columns([0.09, 1, 0.09], vertical_alignment="center", gap="small")
+    with col_g:
+        fleche(actuelle, -1)
+    with col_slide:
+        with st.container(key="slide"):
+            PARTIES[actuelle][1](livres)
+            html(f"<div class='pied-slide'><span>Data Pulse · Réseau Lire en Creuse Bruyere</span>"
+                 f"<b>{actuelle + 1} / {len(PARTIES)}</b></div>")
+    with col_d:
+        fleche(actuelle, +1)
+    html("<div class='astuce'>Astuce : touche F11 pour passer en plein écran pendant la présentation.</div>")
+    st.toggle("Tout voir sur une page", key="coulisses_tout_voir")
