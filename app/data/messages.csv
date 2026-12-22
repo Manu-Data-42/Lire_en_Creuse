@@ -1,0 +1,3 @@
+date,nom,email,sujet,mediatheque,message,statut,traite_par,note
+2026-12-16 12:41,Marguerite,marguerite.demo@exemple.fr,Une question,La petite Bibliothèque,"Bonjour, j'ai adoré Misery. Avez-vous d'autres livres de Stephen King à La petite Bibliothèque ?",à traiter,,
+2026-12-16 12:42,Marguerite,marguerite.demo@exemple.fr,Une question,Je ne sais pas,"Merci pour vos conseils, je reviendrai !",traité,admin,Réponse envoyée par mail
