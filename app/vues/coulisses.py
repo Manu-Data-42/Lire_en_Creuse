@@ -15,7 +15,7 @@ DOSSIER = Path(__file__).resolve().parent.parent
 OUTILS = DOSSIER / "assets" / "outils"
 PHOTOS = DOSSIER / "assets" / "equipe"
 # Lien YouTube de la vidéo de démonstration (à coller ici une fois la vidéo en ligne)
-VIDEO_DEMO = "https://www.youtube.com/watch?v=Ka1SM27X0Jc"
+VIDEO_DEMO = "https://www.youtube.com/watch?v=HOBhuR8496o"
 
 DEGRADE = "linear-gradient(135deg, #1F8A80 0%, #344F8C 50%, #6E4CD3 100%)"
 
