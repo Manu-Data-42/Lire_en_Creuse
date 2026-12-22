@@ -15,7 +15,7 @@ DOSSIER = Path(__file__).resolve().parent.parent
 OUTILS = DOSSIER / "assets" / "outils"
 PHOTOS = DOSSIER / "assets" / "equipe"
 # Lien YouTube de la vidéo de démonstration (à coller ici une fois la vidéo en ligne)
-VIDEO_DEMO = ""
+VIDEO_DEMO = "https://www.youtube.com/watch?v=Ka1SM27X0Jc"
 
 DEGRADE = "linear-gradient(135deg, #1F8A80 0%, #344F8C 50%, #6E4CD3 100%)"
 
@@ -173,7 +173,9 @@ def style():
     .st-key-nav_coulisses {{ background: #FFFFFF; border: 1px solid #E3E8F5; border-radius: 18px; padding: 10px 14px; margin-bottom: .4rem; }}
     .st-key-nav_coulisses .compteur {{ font-size: .8rem; font-weight: 800; letter-spacing: .08em; color: #3E5A94; }}
     .st-key-nav_coulisses button {{ border-radius: 999px; min-height: 40px; border: 1px solid #DCE4F2; background: #F6F8FC; padding: 0 8px; }}
-    .st-key-nav_coulisses button p {{ font-size: .78rem; font-weight: 800; color: #344F8C; white-space: nowrap; }}
+    .st-key-nav_coulisses button p {{ font-size: .9rem; font-weight: 700; color: #344F8C; white-space: nowrap; }}
+    .st-key-nav_coulisses button strong {{ font-size: 1.05rem; color: #6E4CD3; }}
+    .st-key-nav_coulisses button[data-testid="stBaseButton-primary"] strong {{ color: #FFD08A; }}
     .st-key-nav_coulisses button[data-testid="stBaseButton-primary"] {{ background: #6E4CD3; border-color: #6E4CD3; }}
     .st-key-nav_coulisses button[data-testid="stBaseButton-primary"] p {{ color: #FFFFFF; }}
     .st-key-nav_bas {{ margin-top: 1.6rem; }}
@@ -439,6 +441,10 @@ PARTIES = [("① L’équipe", partie_equipe), ("② Le client", partie_client),
            ("⑦ Et ensuite ?", partie_suite), ("⑧ Merci", partie_merci)]
 
 
+# Noms courts pour les pastilles du haut : chiffre bien lisible + un mot
+NOMS_COURTS = ["Équipe", "Client", "Route", "Moteur", "Outils", "Démo", "Suite", "Merci"]
+
+
 def aller_partie(numero):
     st.session_state["partie_coulisses"] = numero
 
@@ -446,10 +452,10 @@ def aller_partie(numero):
 def navigation_haut(actuelle):
     """En haut : le titre de la page et les 8 parties en pastilles (saut direct à une partie)."""
     with st.container(key="nav_coulisses"):
-        cols = st.columns([1.6] + [1] * len(PARTIES), vertical_alignment="center", gap="small")
-        cols[0].markdown("<span class='titre-nav'>✨ Les coulisses du projet</span>", unsafe_allow_html=True)
-        for k, (col, (nom, _)) in enumerate(zip(cols[1:], PARTIES)):
-            col.button(nom, key=f"partie_{k}", type="primary" if k == actuelle else "secondary",
+        cols = st.columns([1.1] + [1] * len(PARTIES), vertical_alignment="center", gap="small")
+        cols[0].markdown("<span class='titre-nav'>✨ Coulisses</span>", unsafe_allow_html=True)
+        for k, (col, nom) in enumerate(zip(cols[1:], NOMS_COURTS)):
+            col.button(f"**{k + 1}** · {nom}", key=f"partie_{k}", type="primary" if k == actuelle else "secondary",
                        on_click=aller_partie, args=(k,), use_container_width=True)
 
 
