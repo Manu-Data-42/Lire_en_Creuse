@@ -1,4 +1,4 @@
-# Page « Confidentialité » · responsable : Florian (codée par Fatiha, avec son accord)
+# Page « Confidentialité » · responsable : Florian 
 # Écrite en mots simples, comme le demande le RGPD (article 12) : ce que le site garde vraiment.
 import streamlit as st
 
