@@ -55,7 +55,8 @@ Lire_en_Creuse/
 ├── notebooks/                   # Exploration, nettoyage et modélisation
 │   ├── NB_Data_Pulse_Lire_CreuseB2.ipynb   # Exploration et nettoyage (SQL DuckDB et pandas)
 │   ├── NB_reco.ipynb            # Notebook de recommandation de l'équipe (livrable)
-│   └── NB_reco_*.ipynb, NB_Moteurs.ipynb   # Travaux individuels de chaque membre
+│   ├── NB_Moteurs.ipynb         # Moteurs de recommandation testés par l'équipe
+│   └── travaux_individuels/     # Notebooks de travail de chaque membre (NB_reco_*.ipynb)
 ├── Documents/                   # Étude de marché et sources (Baromètre CNL 2025)
 ├── Guide.md                     # Guide collaborateurs : installation, données, Git
 ├── .env.example                 # Modèle du fichier .env (clé API Google Books)
